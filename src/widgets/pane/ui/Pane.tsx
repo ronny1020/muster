@@ -61,6 +61,7 @@ import type { Edit } from '../../../features/review/model/edits'
 import { decideBellResponse, notify } from '../../../shared/lib/notify'
 import {
   type AgentEvent,
+  announcesTurn,
   endsTurn,
   wroteFile,
 } from '../../../features/terminal/model/agentevents'
@@ -695,8 +696,8 @@ export function Pane({
    *
    * `body` is the agent's own closing words where it published them. The two
    * ways a session says this arrive differently — see the `OSC 777` invariant
-   * in `src/features/terminal/AGENTS.md` — so both funnel here, and `decideBellResponse`'s cooldown is
-   * what keeps an agent that does both from notifying twice.
+   * in `src/features/terminal/AGENTS.md` — so both funnel here, and an agent
+   * that does both notifies once; see `onBell`.
    */
   const signalAttention = useCallback(
     (body?: string, { fresh = false }: { fresh?: boolean } = {}) => {
@@ -734,28 +735,47 @@ export function Pane({
 
   /**
    * When the agent last broadcast a turn's end. One that also rings is
-   * announcing the same turn, and the broadcast is the card with its words.
+   * announcing the same turn, and the broadcast — which carries its words and
+   * knows whether work is still running — already decided whether it is news.
+   * A bell that rings first is merged by `decideBellResponse`'s cooldown.
    */
   const turnBroadcastAt = useRef(0)
   const onBell = useCallback(() => {
-    signalAttention()
     // A shell's bell is a script's, not a turn ending.
     const isAgent = Boolean(running) && running !== SHELL_AGENT
-    if (isAgent && Date.now() - turnBroadcastAt.current > SAME_TURN_MS) {
-      raise({ kind: 'finished' })
+    if (!isAgent) {
+      signalAttention()
+      return
     }
+    if (Date.now() - turnBroadcastAt.current <= SAME_TURN_MS) return
+    signalAttention()
+    raise({ kind: 'finished' })
   }, [signalAttention, raise, running])
 
+  /**
+   * Background tasks the session's last turn left running. Unknown until a
+   * session starts here: a pane remounted in another window joins a session
+   * whose earlier turns it never saw.
+   */
+  const runningBefore = useRef<number | null>(null)
   const onAgentEvent = useCallback(
     (event: AgentEvent) => {
+      if (event.name === 'session_start') runningBefore.current = 0
       if (endsTurn(event)) {
         turnBroadcastAt.current = Date.now()
-        signalAttention(event.response)
-        raise(
-          event.name === 'stop_failure'
-            ? { kind: 'stopped', code: null, said: event.response }
-            : { kind: 'finished', said: event.response },
-        )
+        const before = runningBefore.current
+        // A failure's payload carries no count, and says nothing of the work.
+        if (event.name === 'stop') {
+          runningBefore.current = event.backgroundTasks ?? 0
+        }
+        if (announcesTurn(event, before)) {
+          signalAttention(event.response)
+          raise(
+            event.name === 'stop_failure'
+              ? { kind: 'stopped', code: null, said: event.response }
+              : { kind: 'finished', said: event.response },
+          )
+        }
       }
       if (wroteFile(event)) nudge()
     },

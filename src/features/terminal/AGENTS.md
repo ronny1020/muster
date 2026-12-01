@@ -686,13 +686,38 @@ and is dropped. `stop` is the turn boundary, and `stop_failure` is the same
 boundary reached through an API error; `endsTurn` treats them alike, because
 a rate limit is exactly when the person who walked away needs telling. Their
 payload carries the agent's own closing words — which become the notification
-body — alongside fields `parseAgentEvent` deliberately drops, its transcript
+body — alongside fields `parseAgentEvent` does not read, its transcript
 path among them. A `tool_complete` keeps its `tool_name`, and `wroteFile`
 reads it: a finished Edit or Write sends the live-edit reader to git at once
 rather than at the next poll.
 `parseAgentEvent` reads it and `Pane`'s `signalAttention` is where both routes
-meet, so an agent that rings _and_ broadcasts notifies once — the cooldown in
-`decideBellResponse` is what makes that true.
+meet, so an agent that rings _and_ broadcasts notifies once — `onBell` drops
+its bell inside `SAME_TURN_MS` of a broadcast, so it cannot announce a turn
+the broadcast declined, and the cooldown in `decideBellResponse` merges a
+bell that rings first.
+
+A `stop` is not always the end of the work. Its payload's
+`background_task_count` counts the subagents and background shells still
+running — both kinds — and each of them wakes
+the agent again when it finishes, which ends in another `stop`. So
+`announcesTurn` stays quiet when a turn ends with that count above zero _and_
+different from the count the turn before it left: a turn that started work
+and is waiting on it, or one woken by a task while others still run. The
+`stop` that leaves none is announced. So is one that leaves the same number
+as before, because that is an answer given while older work — a Monitor, a
+dev server — keeps running, and silencing those muted most of the answers in
+the recorded sessions it was measured against. `Pane` keeps the previous
+count: 0 at `session_start`, untouched by a `stop_failure`, whose payload
+carries none, and unknown in a pane that joined a running session — a tab
+moved to another window — where the next turn is announced rather than
+guessed quiet. `session_cron_count` is not part of it: a
+scheduled prompt is not work in flight. A `stop_failure` is announced whatever
+is running, because a rate limit is news either way. Quiet means quiet: no
+notification, no card and no unread ring. Two costs, accepted knowingly,
+because the count cannot tell them apart from the cases it is for: a turn
+that starts work which never ends — a dev server — is quiet like one that
+starts work and waits on it, and a Monitor's wake-up that leaves the count
+unchanged is announced like any other answer.
 
 The broadcast is not the CLI's own, and that is the part that breaks
 silently. It comes from a hook plugin the user installs, and the plugin stays
