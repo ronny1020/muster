@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test'
 
-import { endsTurn, parseAgentEvent, wroteFile } from './agentevents'
+import {
+  announcesTurn,
+  endsTurn,
+  parseAgentEvent,
+  wroteFile,
+} from './agentevents'
 
 /** The payload Claude Code actually emitted, minus the `777;` identifier. */
 const stop =
@@ -114,3 +119,58 @@ test('a finished Edit says a file was written; a finished Bash does not', () => 
   const bash = after('Bash')
   expect(bash && wroteFile(bash)).toBe(false)
 })
+
+const stopWith = (fields: Record<string, unknown>) =>
+  parseAgentEvent(
+    `notify;warp://cli-agent;${JSON.stringify({ event: 'stop', ...fields })}`,
+  )
+
+test('a turn that started subagents or shells and waits on them is not announced', () => {
+  const working = stopWith({ background_task_count: 2 })
+  expect(working?.backgroundTasks).toBe(2)
+  expect(working && endsTurn(working)).toBe(true)
+  expect(working && announcesTurn(working, 0)).toBe(false)
+})
+
+test('a turn woken by one task while others still run is not announced', () => {
+  const woken = stopWith({ background_task_count: 1 })
+  expect(woken && announcesTurn(woken, 2)).toBe(false)
+})
+
+test('an answer given while older background work keeps running is announced', () => {
+  const answered = stopWith({ background_task_count: 1 })
+  expect(answered && announcesTurn(answered, 1)).toBe(true)
+})
+
+test('the turn that ends with nothing left running is announced', () => {
+  const done = stopWith({ background_task_count: 0, session_cron_count: 1 })
+  expect(done).toEqual({ name: 'stop' })
+  expect(done && announcesTurn(done, 3)).toBe(true)
+})
+
+test('a failed turn is announced whatever is still running', () => {
+  const failed = stopWith({ event: 'stop_failure', background_task_count: 3 })
+  expect(failed && announcesTurn(failed, 0)).toBe(true)
+})
+
+test('a turn whose predecessor went unseen is announced rather than guessed quiet', () => {
+  const unseen = stopWith({ background_task_count: 2 })
+  expect(unseen && announcesTurn(unseen, null)).toBe(true)
+})
+
+test('only the end of a turn is ever announced', () => {
+  const started = parseAgentEvent(
+    'notify;warp://cli-agent;{"event":"prompt_submit"}',
+  )
+  expect(started && announcesTurn(started, 0)).toBe(false)
+})
+
+test.each([['-1'], ['1.5'], ['"2"'], ['null']])(
+  'a background count of %s is ignored rather than trusted',
+  (count) => {
+    const event = parseAgentEvent(
+      `notify;warp://cli-agent;{"event":"stop","background_task_count":${count}}`,
+    )
+    expect(event).toEqual({ name: 'stop' })
+  },
+)

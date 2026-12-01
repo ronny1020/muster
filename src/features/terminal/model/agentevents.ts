@@ -15,6 +15,11 @@ export interface AgentEvent {
   response?: string
   /** The tool a `tool_complete` reports, such as `Edit` or `Bash`. */
   tool?: string
+  /**
+   * Subagents and background shells still running when a turn ended; absent
+   * when zero or not a positive integer.
+   */
+  backgroundTasks?: number
 }
 
 const NAMES = [
@@ -78,14 +83,21 @@ export function parseAgentEvent(data: string): AgentEvent | null {
   ) as Record<string, unknown>
   if (!isEventName(fields.event)) return null
 
-  // Only `response` and `tool_name` are carried: the other fields the payload
-  // holds have no consumer, and parsing what nothing reads is surface with a
-  // cost.
+  // Only the fields something reads are carried: parsing what nothing reads
+  // is surface with a cost.
   const event: AgentEvent = { name: fields.event }
   const response = capped(fields.response)
   if (response) event.response = response
   const tool = capped(fields.tool_name)
   if (tool) event.tool = tool
+  const background = fields.background_task_count
+  if (
+    typeof background === 'number' &&
+    Number.isInteger(background) &&
+    background > 0
+  ) {
+    event.backgroundTasks = background
+  }
   return event
 }
 
@@ -108,6 +120,19 @@ export const wroteFile = (event: AgentEvent) =>
  */
 export const endsTurn = (event: AgentEvent) =>
   event.name === 'stop' || event.name === 'stop_failure'
+
+/**
+ * Whether a turn's end is worth telling someone who walked away, given how
+ * many background tasks the previous turn left running — `null` when that is
+ * unknown: a `stop` that leaves none, or the same number as before, or any
+ * `stop_failure`. The reasons are in `src/features/terminal/AGENTS.md`.
+ */
+export function announcesTurn(event: AgentEvent, runningBefore: number | null) {
+  if (event.name === 'stop_failure') return true
+  if (event.name !== 'stop') return false
+  const running = event.backgroundTasks ?? 0
+  return running === 0 || runningBefore === null || running === runningBefore
+}
 
 /** The field as text the interface can carry, or `undefined` if it is not. */
 function capped(value: unknown): string | undefined {

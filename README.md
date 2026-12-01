@@ -896,7 +896,12 @@ nothing. The structured event Claude Code sessions use comes from a hook plugin
 you install into that CLI, so a session without one still shows a solid
 "waiting" dot and the status bar, but no ring and no notification. A turn that
 ends in an API error — a rate limit, an overload — is announced the same way as
-one that finished, except that its card says it failed.
+one that finished, except that its card says it failed. A Claude Code turn
+that starts subagents or background shells and ends waiting on them is not
+announced: each one wakes the agent when it finishes, and the turn that ends
+with none left is the one you hear about. An answer that leaves the
+same background work running as the turn before — a dev server, say — is
+still announced, though the turn that started that server is not.
 
 Nothing fires while you are already looking at that tab, and a turn announced
 two ways becomes a single notification. On macOS, Linux and WSL an agent that
