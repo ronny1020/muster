@@ -16,6 +16,19 @@
     "label": "Language",
     "matchSystem": "Match system"
   },
+  "updates": {
+    "label": "Updates",
+    "hint": "You are on Muster {{version}}. A newer release is offered in a card and in the status bar. Checking automatically asks GitHub at launch and about every six hours.",
+    "control": "Check for updates automatically",
+    "checkNow": "Check now",
+    "checking": "Checking…",
+    "current": "Up to date",
+    "found": "Update available",
+    "failed": "Could not check",
+    "ready": "Restart to finish updating",
+    "installing": "Installing…",
+    "downloading": "Downloading…"
+  },
   "defaultAgent": {
     "label": "Default agent",
     "hint": "Preselected when a tab opens"

@@ -128,5 +128,33 @@
     "pending_other": "{{count}} 项检查运行中",
     "passed_other": "{{count}} 项检查通过",
     "label": "拉取请求 {{repo}}#{{number}}，{{state}} — 在 GitHub 打开"
+  },
+  "update": {
+    "install": "更新到 {{version}}",
+    "installTitle": "在你工作时下载并准备好 Muster {{version}}；会话会继续运行。重启到新版本是另一次点击。",
+    "installing": "正在安装 {{version}}…",
+    "downloading": "正在下载 {{version}}…",
+    "restartToUpdate": "重启以更新",
+    "restartHint": "重启并改用 Muster {{version}}。运行中的会话会结束，结束前会先询问你。",
+    "restartTitle": "要重启以更新 Muster 吗？",
+    "restartBody_other": "仍有 {{count}} 个会话在运行。重启会一并终止它们及其启动的所有程序。",
+    "restart": "重启",
+    "cancel": "取消",
+    "update": "更新",
+    "restartNow": "立即重启",
+    "later": "稍后",
+    "card": {
+      "available": "Muster {{version}} 已发布",
+      "availableDetail": "点“更新”会在你继续工作时下载。",
+      "failed": "没有完成。点“更新”再试一次。",
+      "installing": "正在安装 Muster {{version}}…",
+      "downloading": "正在下载 Muster {{version}}…",
+      "installingDetail": "会话会继续运行。",
+      "installed": "Muster {{version}} 已安装",
+      "downloaded": "Muster {{version}} 已下载",
+      "installedDetail": "重启即可开始使用。重启会结束运行中的会话，结束前会先询问你。",
+      "installedLater": "现在或稍后重启都可以：下次启动 Muster 时就会使用新版本。",
+      "installerFailed": "更新没有安装。点“立即重启”再试一次。"
+    }
   }
 }

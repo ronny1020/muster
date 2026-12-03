@@ -6,7 +6,8 @@
 # anyone clicking anything.
 #
 # **Manual** (`workflow_dispatch`) is either: it rehearses by default, and cuts
-# a **draft** when `release` is ticked and a `tag` given — for re-cutting a
+# a **draft** when `release` is ticked, a `tag` given and the run dispatched on
+# that tag — for re-cutting a
 # release whose run failed halfway, without deleting and re-pushing the tag.
 # That one drafts on purpose: a halfway run is when the assets are worth
 # checking before anyone can download them.
@@ -20,7 +21,18 @@
 #
 # Nothing here is code-signed. macOS is ad-hoc signed (`signingIdentity: "-"`
 # in tauri.conf.json) and Windows is unsigned, so no Apple or Windows signing
-# secrets are needed — only the automatic GITHUB_TOKEN.
+# secrets are needed.
+#
+# The update packages are signed, though, with the minisign key whose public
+# half is `plugins.updater.pubkey` in tauri.conf.json: the `release`
+# environment's TAURI_SIGNING_PRIVATE_KEY holds the private half, and only a
+# `v*` tag may deploy to that environment. Every installed copy
+# refuses a package it did not sign. On a release run,
+# `tauri.updater.conf.json` turns the packages on, the secret signs them, and
+# `tauri-action` uploads them with the `latest.json` the app checks. Only a
+# release run is given the key; a rehearsal builds the installers alone, and a
+# release without the secret set is refused, since no installed copy could
+# update to it.
 name: release
 
 on:
@@ -41,12 +53,16 @@ on:
 
 # Two tags pushed together would otherwise race for the same draft release, so
 # a release run is never cancelled. A superseded rehearsal is just waste.
+# Rehearsals get a group of their own, so one can never cancel a release.
 concurrency:
-  group: release-${{ github.ref }}
+  group: ${{ (github.event_name == 'push' || inputs.release) && 'release' || 'rehearsal' }}-${{ github.ref }}
   cancel-in-progress: ${{ !(github.event_name == 'push' || inputs.release) }}
 
 jobs:
   bundle:
+    # The update key lives in this environment, which GitHub lets only a `v*`
+    # tag deploy to: a workflow edited on a branch cannot reach it.
+    environment: ${{ (github.event_name == 'push' || inputs.release) && 'release' || '' }}
     permissions:
       contents: write
     strategy:
@@ -68,18 +84,40 @@ jobs:
 
     runs-on: ${{ matrix.platform }}
     steps:
-      - name: Refuse to release without a tag
-        if: inputs.release && !inputs.tag
+      - name: Refuse to release anything but an existing v* tag
+        if: inputs.release
+        # The run checks out `tag` and builds it with the update key, which
+        # signs what every installed copy runs. A branch or a pull request's
+        # ref there would sign code no tag ever named.
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error::Ticking 'release' needs a 'tag' — without one the run" \
-            "would build and silently create nothing."
-          exit 1
+          if [ -z "$TAG" ]; then
+            echo "::error::Ticking 'release' needs a 'tag' — without one the run" \
+              "would build and silently create nothing."
+            exit 1
+          fi
+          if [[ "$TAG" != v* ]] ||
+            ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent; then
+            echo "::error::'$TAG' is not a v* tag of this repository."
+            exit 1
+          fi
+          # The `release` environment admits only a tag's run.
+          if [ "$GITHUB_REF" != "refs/tags/$TAG" ]; then
+            echo "::error::Dispatch a release on its tag: gh workflow run" \
+              "release.yml --ref $TAG -f release=true -f tag=$TAG"
+            exit 1
+          fi
 
       - uses: actions/checkout@v7
         with:
           # The tag when releasing one, so the build matches what the tag says
-          # rather than whatever branch the run was dispatched from.
-          ref: ${{ inputs.tag || github.ref }}
+          # rather than whatever branch the run was dispatched from. Spelled
+          # out as a tag: given a bare name, checkout prefers a branch of the
+          # same name.
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - name: Install the webview toolkit (Linux only)
         # Matched on the prefix, so bumping the runner cannot silently skip
@@ -113,17 +151,37 @@ jobs:
       # TypeScript before it typechecks the release.
       - run: bun test test/typescript.test.ts
 
+      - name: Refuse to release without the update key
+        if: github.event_name == 'push' || inputs.release
+        # Windows runners default to PowerShell, which cannot read `[ -z ]`.
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set, so this release" \
+              "would carry no update packages and no installed copy could update to it."
+            exit 1
+          fi
+
       # `beforeBuildCommand` typechecks and bundles the frontend, so this is the
       # only build step.
-      - uses: tauri-apps/tauri-action@v1
+      # Pinned to a commit: it runs with the update key. Dependabot moves it.
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A release run's alone: a pull request runs this repository's code
+          # from a branch, and the key signs what every installed copy runs.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.event_name == 'push' || inputs.release) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.event_name == 'push' || inputs.release) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         with:
           # Empty on a rehearsal, which is what keeps it from creating a
-          # release. Every other input below is then ignored.
-          tagName: ${{ github.event_name == 'push' && github.ref_name || inputs.tag || '' }}
-          releaseName: ${{ (github.event_name == 'push' && format('Muster {0}', github.ref_name)) || (inputs.tag && format('Muster {0}', inputs.tag)) || '' }}
+          # release. Every other input below is then ignored. A tag given
+          # without `release` is a rehearsal of that tag: uploading there
+          # would replace signed update packages with unsigned ones.
+          tagName: ${{ github.event_name == 'push' && github.ref_name || inputs.release && inputs.tag || '' }}
+          releaseName: ${{ (github.event_name == 'push' && format('Muster {0}', github.ref_name)) || (inputs.release && inputs.tag && format('Muster {0}', inputs.tag)) || '' }}
           releaseBody: |
             Download the installer for your platform below.
 
@@ -148,7 +206,7 @@ jobs:
           # assets are worth looking at before anyone can download them.
           releaseDraft: ${{ github.event_name != 'push' }}
           prerelease: false
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }}${{ (github.event_name == 'push' || inputs.release) && ' --config src-tauri/tauri.updater.conf.json' || '' }}
 
       - name: Attach the bundles to the run (rehearsal only)
         if: github.event_name != 'push' && !inputs.release
@@ -162,3 +220,33 @@ jobs:
             src-tauri/target/*/release/bundle/**
           if-no-files-found: error
           retention-days: 7
+
+  # Each bundle job adds its platform to `latest.json` by reading the file,
+  # adding to it and uploading it again, so two finishing together can drop
+  # one, with every job green. Installed copies of the dropped platform then
+  # never hear of the release, so a gap fails the run here instead.
+  updates:
+    needs: bundle
+    # After a failed bundle job too: a missing platform is the same gap.
+    if: always() && (github.event_name == 'push' || inputs.release)
+    runs-on: ubuntu-latest
+    permissions:
+      # A manual run's release is a draft, which only a token that can write
+      # may read.
+      contents: write
+    steps:
+      - name: Check latest.json names every platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern latest.json --output latest.json
+          missing=$(jq -r '["darwin-aarch64", "darwin-x86_64",
+            "linux-x86_64", "windows-x86_64"] - (.platforms | keys) | join(" ")' \
+            latest.json)
+          if [ -n "$missing" ]; then
+            echo "::error::latest.json has no entry for: $missing. Re-run" \
+              "that platform's bundle job; it adds its entry again."
+            exit 1
+          fi

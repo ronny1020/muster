@@ -111,6 +111,10 @@ jobs:
             echo "::error::the arch line was rewritten"
             exit 1
           }
+          # The app updates itself, so a bare `brew upgrade` must leave it be
+          # rather than reinstall a quarantined copy over a running update.
+          grep -q '^  auto_updates true' "$cask" ||
+            sed -i -E 's/^  app "Muster\.app"/  auto_updates true\n\n&/' "$cask"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # A re-run for a version already published has nothing to commit,

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -114,6 +115,8 @@ export interface StatusBarProps {
   onShowReview: (view: ReviewView) => void
   onShowHistory: () => void
   onOpenSettings: () => void
+  /** The app's update control, drawn by its own slice; absent when there is none. */
+  updateControl?: ReactNode
 }
 
 /** Footer with the tab's working directory and the git state of that tree. */
@@ -138,6 +141,7 @@ export function StatusBar({
   onShowReview,
   onShowHistory,
   onOpenSettings,
+  updateControl,
 }: StatusBarProps) {
   const { t } = useTranslation(['workspace', 'settings'])
   const git = workspace?.git
@@ -278,6 +282,7 @@ export function StatusBar({
       )}
       {state && <span className={exited ? 'text-danger' : ''}>{state}</span>}
       {agentName && <span className="text-faint">{agentName}</span>}
+      {updateControl}
 
       {/* Settings ends the bar rather than the tab strip — see `TabStrip`. It
           keeps the bar's padding rather than the corner, which an undecorated

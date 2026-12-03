@@ -114,6 +114,11 @@ export interface Settings {
   /** Cards in the corner for what happens in the other tabs. */
   tabNotices: boolean
   /**
+   * Ask GitHub for a newer release at launch and on a timer. Off stops only
+   * these; Check now still asks.
+   */
+  checkForUpdates: boolean
+  /**
    * Record each session's output so it outlives the process. The record is
    * verbatim — whatever the agent printed, secrets included — which is why it
    * is a setting and why it expires.
@@ -160,6 +165,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyOnlyWhenUnfocused: true,
   notifySound: true,
   tabNotices: true,
+  checkForUpdates: true,
   journalEnabled: true,
   journalRetentionDays: 14,
   backgroundImage: '',
@@ -270,6 +276,10 @@ export function normalizeSettings(input: unknown): Settings {
     ),
     notifySound: flag(raw.notifySound, DEFAULT_SETTINGS.notifySound),
     tabNotices: flag(raw.tabNotices, DEFAULT_SETTINGS.tabNotices),
+    checkForUpdates: flag(
+      raw.checkForUpdates,
+      DEFAULT_SETTINGS.checkForUpdates,
+    ),
     journalEnabled: flag(raw.journalEnabled, DEFAULT_SETTINGS.journalEnabled),
     journalRetentionDays: number(
       raw.journalRetentionDays,

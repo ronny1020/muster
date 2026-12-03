@@ -128,5 +128,33 @@
     "pending_other": "実行中のチェック {{count}} 件",
     "passed_other": "成功したチェック {{count}} 件",
     "label": "プルリクエスト {{repo}}#{{number}}、{{state}} — GitHub で開く"
+  },
+  "update": {
+    "install": "{{version}} にアップデート",
+    "installTitle": "作業を続けている間に Muster {{version}} をダウンロードして準備します。セッションはそのまま動き続けます。新しいバージョンへの再起動は別のクリックです。",
+    "installing": "{{version}} をインストール中…",
+    "downloading": "{{version}} をダウンロード中…",
+    "restartToUpdate": "再起動してアップデート",
+    "restartHint": "再起動して Muster {{version}} に切り替えます。実行中のセッションは終了します。その前に確認します。",
+    "restartTitle": "再起動して Muster をアップデートしますか？",
+    "restartBody_other": "{{count}} 件のセッションが実行中です。再起動すると、セッションとそこから起動したものがすべて終了します。",
+    "restart": "再起動",
+    "cancel": "キャンセル",
+    "update": "アップデート",
+    "restartNow": "今すぐ再起動",
+    "later": "あとで",
+    "card": {
+      "available": "Muster {{version}} が利用できます",
+      "availableDetail": "「アップデート」を押すと、作業を続けている間にダウンロードします。",
+      "failed": "完了しませんでした。「アップデート」でもう一度試します。",
+      "installing": "Muster {{version}} をインストール中…",
+      "downloading": "Muster {{version}} をダウンロードしています…",
+      "installingDetail": "セッションはそのまま動き続けます。",
+      "installed": "Muster {{version}} をインストールしました",
+      "downloaded": "Muster {{version}} をダウンロードしました",
+      "installedDetail": "再起動すると使えるようになります。再起動すると実行中のセッションは終了します。その前に確認します。",
+      "installedLater": "今すぐでも、あとででも再起動できます。次に Muster を起動したときに新しいバージョンが開きます。",
+      "installerFailed": "アップデートをインストールできませんでした。「今すぐ再起動」でもう一度試します。"
+    }
   }
 }

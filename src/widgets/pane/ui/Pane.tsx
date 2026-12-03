@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type SyntheticEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -135,6 +136,10 @@ export interface PaneProps {
   onLaunch: (request: LaunchRequest) => void
   /** Passed rather than dispatched here: a new tab's id is minted in `App`. */
   onOpenSettings: () => void
+  /** The app's update control, for the status bar; one per window, from `App`. */
+  updateControl?: ReactNode
+  /** The update card, for the tab with the keyboard alone, as `notices` is. */
+  updateCard?: ReactNode
   dispatch: (action: DeckAction) => void
   /** News about a tab, for the cards the other tabs show. */
   onNotice: (tabId: string, event: NoticeEvent) => void
@@ -176,6 +181,8 @@ export function Pane({
   onActivate,
   onLaunch,
   onOpenSettings,
+  updateControl,
+  updateCard,
   dispatch,
   onNotice,
   notices,
@@ -852,9 +859,12 @@ export function Pane({
               onLaunch={onLaunch}
               start={tab.content.start}
             />
-            {notices && (
+            {(notices || updateCard) && (
               <div {...corner.props} className={`${CARD_CORNER} top-3`}>
-                <NoticeCards {...notices} holding={corner.inside} />
+                {updateCard}
+                {notices && (
+                  <NoticeCards {...notices} holding={corner.inside} />
+                )}
               </div>
             )}
           </div>
@@ -910,6 +920,7 @@ export function Pane({
                 // Clear of the find bar, which sits in the same corner.
                 className={`${CARD_CORNER} ${tab.findOpen ? 'top-14' : 'top-3'}`}
               >
+                {updateCard}
                 {notices && (
                   <NoticeCards {...notices} holding={corner.inside} />
                 )}
@@ -1104,6 +1115,7 @@ export function Pane({
             // click on the one you are looking at closes it.
             onShowHistory={toggleHistory}
             onOpenSettings={onOpenSettings}
+            updateControl={updateControl}
           />,
           footer,
         )}

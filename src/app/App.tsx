@@ -14,6 +14,10 @@ import {
   type FleetTab,
 } from '../features/fleet/model/useCollisions'
 import { useNotices } from './useNotices'
+import { useUpdate } from '../features/update/model/useUpdate'
+import { useUpdateCard } from '../features/update/model/useUpdateCard'
+import { UpdateButton } from '../features/update/ui/UpdateButton'
+import { UpdateCard } from '../features/update/ui/UpdateCard'
 import type { LaunchRequest } from '../features/launch/ui/Launcher'
 import {
   type ColumnPlace,
@@ -415,6 +419,12 @@ export function App({ adopted }: AppProps) {
     dispatch,
     openPanels: writePanels,
   })
+  const update = useUpdate(settings.checkForUpdates)
+  const updateControl = update && <UpdateButton update={update} />
+  const card = useUpdateCard(update)
+  const updateCard = update && card.shown && (
+    <UpdateCard update={update} onLater={card.later} />
+  )
   const find = useCallback(
     () => dispatch({ type: 'setFind', id: deck.activeId, open: true }),
     [deck.activeId],
@@ -752,6 +762,8 @@ export function App({ adopted }: AppProps) {
               onActivate={() => dispatch({ type: 'activate', id: tab.id })}
               onLaunch={launch(tab.id)}
               onOpenSettings={openSettings}
+              updateControl={updateControl}
+              updateCard={tab.id === deck.activeId ? updateCard : undefined}
               dispatch={dispatch}
               onNotice={raise}
               notices={

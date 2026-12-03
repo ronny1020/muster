@@ -847,6 +847,67 @@ export interface CloseWords {
 export const sendCloseWords = (words: CloseWords) =>
   invoke<void>('close_words', { words })
 
+/** A newer release, and how far it has got; see `update.rs`. */
+export interface UpdateState {
+  version: string
+  /**
+   * `installed` is ready for the restart: on macOS and Linux the next launch
+   * runs it however it comes; on Windows only the restart installs it.
+   */
+  stage: 'available' | 'installing' | 'installed'
+  /** The last try at it failed; see `update.rs`. */
+  failed: boolean
+}
+
+/**
+ * What every update command answers and every `muster://update` event
+ * carries. `revision` grows with each change: replies and events travel
+ * separately, so it is what tells the newer of two apart.
+ */
+export interface UpdateSnapshot {
+  revision: number
+  update: UpdateState | null
+}
+
+/** The later of two snapshots, whichever order they arrived in. */
+export const newest = (prev: UpdateSnapshot | null, next: UpdateSnapshot) =>
+  prev && prev.revision > next.revision ? prev : next
+
+/**
+ * Asks for a newer release. The backend answers from its last check for six
+ * hours unless `force`, so every window may ask.
+ */
+export const checkForUpdate = (force: boolean) =>
+  invoke<UpdateSnapshot>('update_check', { force })
+
+/** The update as last found, without asking GitHub. */
+export const currentUpdate = () => invoke<UpdateSnapshot>('update_current')
+
+/**
+ * Downloads and installs the update, ready for the restart. On Windows it is
+ * only downloaded: the installer runs on the restart.
+ */
+export const installUpdate = () => invoke<void>('update_install')
+
+export interface RestartWords {
+  title: string
+  bodyOne: string
+  bodyOther: string
+  restart: string
+  cancel: string
+}
+
+/**
+ * Restarts into the update, installing it first if it is not yet. Asks
+ * first when sessions are running, and answers whether it is going ahead.
+ */
+export const restartToUpdate = (words: RestartWords) =>
+  invoke<boolean>('update_restart', { words })
+
+/** Every window hears each change, so all of them show the same stage. */
+export const onUpdate = (handler: (snapshot: UpdateSnapshot) => void) =>
+  listen<UpdateSnapshot>('muster://update', (event) => handler(event.payload))
+
 /** The OS's preferred languages, most preferred first; see `locale.rs`. */
 export const systemLocales = () => invoke<string[]>('system_locales')
 

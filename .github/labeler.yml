@@ -22,6 +22,7 @@ security:
           - 'src-tauri/capabilities/**'
           - 'src-tauri/src/image.rs'
           - 'src-tauri/tauri.conf.json'
+          - 'src-tauri/src/update.rs'
           - 'SECURITY.md'
 
 agents:
@@ -44,6 +45,7 @@ packaging:
           [
             'dist-packaging/**',
             'src-tauri/tauri.conf.json',
+            'src-tauri/tauri.updater.conf.json',
             'src-tauri/icons/**',
           ]
 

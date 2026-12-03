@@ -324,6 +324,12 @@ no window ever sees `CloseRequested` or `Destroyed`, and anything hung off those
 is skipped on the most common quit gesture on macOS. The confirmation prompt can
 live on `CloseRequested`; ending the sessions cannot.
 
+The cleanup itself is `shut_down` in `lib.rs`, and `RunEvent::Exit` is not its
+only caller. Windows' update installer is started by `tauri-plugin-updater`,
+which then calls `std::process::exit` — no `RunEvent` follows — so `update.rs`
+hands `shut_down` to the updater's `on_before_exit`. Anything added to the quit
+path goes in `shut_down`, or an update on Windows skips it.
+
 `Destroyed` still ends sessions, but only the closing window's:
 `Sessions::end_window`, by the label each session records at spawn and
 re-records when it is adopted. Ending them all there killed every other
@@ -602,6 +608,34 @@ deletes the diff's last rows for any file ending in blank lines, while its `@@`
 header still promises them. That is exactly the region a reviewer reads when an
 agent may have eaten a trailing newline. `git_verbatim` is the one to use for
 anything whose whitespace is content.
+
+**An update never restarts on its own.** A restart ends every session in
+every window, so `update.rs` restarts only from `update_restart` — a click —
+and asks first when any session is running, with words the webview sends in
+the interface language. It goes through `request_restart`, never `restart`,
+so `RunEvent::Exit` and its cleanup run. It asks after the download, so the
+sessions it counts are the ones the restart ends. Installing is a step of its
+own: on macOS and Linux the new bundle replaces the old one on disk while it
+keeps running; Windows' installer must replace the running executable and
+exits the app, so there `update_install` only downloads and holds the package,
+and `update_restart` runs the installer. A development build never checks:
+the updater replaces the directory the executable runs from, and from
+`bun run dev` that is `target/debug`.
+
+The check is cached for six hours in the backend, so every window may ask on
+its own timer and GitHub hears from the app at that cadence however many are
+open, and each change of stage is emitted to every window — from inside the
+`Updates` lock, so they hear the changes in order. Each change also raises a
+`revision` that every reply carrying the state carries too, and a window keeps
+whichever it holds is highest: replies and events travel separately, so
+arriving later does not make one newer. So what a `Snapshot` shows changes
+only inside `Updates::change`, and anything that answers it answers a
+`Snapshot`. Two rules keep that lock safe: every update command is `async`, so
+none takes it on the main thread, and nothing holds it across
+`Update::install`, whose Windows exit runs `shut_down`, which waits on the
+main thread. An update the release did not sign with the key in
+`plugins.updater.pubkey` is refused by the plugin; that key is SECURITY.md's
+"What updating fetches" and docs/RELEASE.md's "The update key".
 
 **Keep command-line building platform-independent.** POSIX, PowerShell and WSL
 argv construction in `src-tauri/src/platform.rs` compiles on every target so

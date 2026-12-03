@@ -26,11 +26,12 @@ should not have:
 
 None of those four is you, and none of them should be able to read a file you
 did not choose or put an argument in front of a program you did not type. The
-network is the exception, twice over and on purpose: hovering a link fetches
-its page for the preview — see "What hovering a link fetches" below — and the
-pull request chip asks GitHub through your own `gh`, or, if you allow it,
+network is the exception, three times over and on purpose: hovering a link
+fetches its page for the preview — see "What hovering a link fetches" below —
+the pull request chip asks GitHub through your own `gh`, or, if you allow it,
 GitHub's public API with no login — see "The pull request chip runs your own
-gh".
+gh" — and the app asks GitHub for a newer release of itself — see "What
+updating fetches, and what it will install".
 
 The last one is worth spelling out, because it is the only inbound channel a
 released build has. A development build asked for with `bun run dev:mcp`
@@ -475,6 +476,48 @@ and the label names the link's real host whole, before the address, because a
 long address cut short can read as a different host.
 
 Opening a link never waits on the preview and never depends on what it said.
+
+## What updating fetches, and what it will install
+
+At launch, about every six hours after, and when **Check now** is pressed, the
+backend fetches
+`latest.json` from this repository's latest GitHub release (`update.rs`, through
+`tauri-plugin-updater`). The request carries nothing of yours. **Updates** in
+Settings stops the automatic checks; **Check now** still asks.
+
+An update is downloaded only on a click, and installed only if its minisign
+signature verifies against the public key compiled into the app
+(`plugins.updater.pubkey` in `tauri.conf.json`). That stops a package swapped
+on a release, or served by anyone without the signing key. It does **not** stop
+someone who can push a tag to this repository: the private key is the
+`TAURI_SIGNING_PRIVATE_KEY` secret of the `release` environment, which GitHub
+lets only a `v*` tag deploy to, so a branch or a pull request — a workflow
+edited on one included — cannot read it, while whoever can push a tag can sign
+a build of their choosing and offer it to every installed copy. Pushing a tag
+is releasing, as it already was for the Homebrew and Scoop routes. Each
+signature names the version it was made for, and `requireSignedVersion` makes
+the app refuse a manifest announcing any other, so an old, correctly signed
+package cannot be passed off as a newer one. Losing the key means no installed
+copy can update again; its users would have to reinstall by hand.
+
+The key is in the environment of the whole release build, not only of the step
+that signs: the frontend bundler, its plugins and every Cargo build script run
+with it, so a compromised dependency built for a release could read it. That is
+Tauri's own arrangement, accepted here; what narrows it is that dependency bumps
+arrive as pull requests, and the action that builds is pinned to a commit.
+
+The webview never holds the updater plugin's own permissions; it reaches it
+only through the app's four update commands, which install nothing but the release
+the backend verified. Code running in the webview can already run commands
+through `pty_spawn`, so being able to call them grants nothing new.
+
+A restart ends every session in every window, so it happens only on a click and
+asks first when sessions are running — after the download, so the sessions it
+counts are the ones the restart ends. On Windows **Update** only downloads the
+package; the installer, which has to replace the running executable, runs on
+the restart, and the sessions end before it starts. A package that fails its
+signature check is refused before anything ends; an installer that then fails
+to start leaves the app running with those sessions already ended.
 
 ## What the message rail says, and what it does not
 
