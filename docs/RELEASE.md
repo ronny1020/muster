@@ -42,11 +42,35 @@ bundle that cannot build is a failed pull request rather than a tag that has to
 be deleted and re-pushed.
 
 If a release run fails halfway, re-run it from the Actions tab rather than
-re-cutting the tag — tick **Cut a draft release** and give it the tag:
+re-cutting the tag — run it on the tag, tick **Cut a draft release** and give
+it the tag:
 
 ```bash
-gh workflow run release.yml -f release=true -f tag=v0.2.1
+gh workflow run release.yml --ref v0.2.1 -f release=true -f tag=v0.2.1
 ```
+
+It refuses a `tag` that is not an existing `v*` tag of this repository, and a
+run dispatched on anything but that tag, since the run builds what it names
+with the update key and only a tag may reach the key.
+
+### The update key
+
+Installed copies update themselves from the release, and accept only a
+package signed with the minisign key whose public half is
+`plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. Its private half is
+the `TAURI_SIGNING_PRIVATE_KEY` secret of the `release` environment (with
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if it has one), and the owner keeps a
+copy outside GitHub. GitHub lets only a `v*` tag deploy to that environment,
+so a workflow edited on a branch or a pull request cannot read the key; the
+workflow attaches it only to a tag or a release run, and on those `release.yml` merges
+`src-tauri/tauri.updater.conf.json`, which turns the update packages on, and
+`tauri-action` uploads them with `latest.json`. A tag or a release run without
+it stops before building: a release with no update packages is one no
+installed copy can move to.
+
+**Losing the key strands every installed copy**: a new key means a new public
+key compiled into a new build, which the old builds have never seen, so their
+users have to reinstall by hand once. Keep the backup.
 
 ## 3. Check what went out
 
@@ -55,6 +79,11 @@ still worth doing, because nothing in CI runs the app:
 
 - All four platforms' assets present. A failed matrix leg leaves a gap rather
   than failing the release.
+- `latest.json` is among them, and names every platform. It is what installed
+  copies read, so a release without it is invisible to them. Each platform's
+  job adds its own entry by reading the file, adding to it and uploading it
+  again, so two jobs finishing together can drop one. A release run's
+  `updates` job fails when one is missing; re-running that platform's job puts it back.
 - The filenames carry the version you meant.
 - The release notes read the way you want; the workflow supplies a default.
 
@@ -77,7 +106,9 @@ shasum -a 256 /tmp/rel/*
 ```
 
 - `ronny1020/homebrew-tap` → `Casks/muster.rb`: `version`, `sha256 arm:`,
-  `sha256 intel:`
+  `sha256 intel:`, and `auto_updates true` above `app "Muster.app"` if the
+  cask lacks it — without it a plain `brew upgrade` replaces an app that
+  updated itself
 - `ronny1020/scoop-bucket` → `bucket/muster.json`: `version`, the `64bit.hash`,
   and the version inside `64bit.url`
 
@@ -118,7 +149,9 @@ gh run watch "$(gh run list --workflow=update-packages.yml --limit 1 --json data
 
 ## Signing, later
 
-Nothing is signed today, which is a deliberate cost decision, not an oversight.
+Nothing is code-signed today, which is a deliberate cost decision, not an
+oversight. (The update packages are signed, but with the app's own update key
+above, which no operating system checks.)
 Two upgrade paths when there are users to justify them:
 
 - **Windows** — apply to the [SignPath Foundation](https://signpath.org/), which

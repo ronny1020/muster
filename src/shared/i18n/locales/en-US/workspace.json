@@ -135,5 +135,34 @@
     "passed_one": "{{count}} check passed",
     "passed_other": "{{count}} checks passed",
     "label": "Pull request {{repo}}#{{number}}, {{state}} — open on GitHub"
+  },
+  "update": {
+    "install": "Update to {{version}}",
+    "installTitle": "Download Muster {{version}} and get it ready while you work; your sessions keep running. Restarting into it is a separate click.",
+    "installing": "Installing {{version}}…",
+    "downloading": "Downloading {{version}}…",
+    "restartToUpdate": "Restart to update",
+    "restartHint": "Restart into Muster {{version}}. Running sessions end; you are asked first.",
+    "restartTitle": "Restart to update Muster?",
+    "restartBody_one": "{{count}} session still running. Restarting ends it and anything it started.",
+    "restartBody_other": "{{count}} sessions still running. Restarting ends them and anything they started.",
+    "restart": "Restart",
+    "cancel": "Cancel",
+    "update": "Update",
+    "restartNow": "Restart now",
+    "later": "Later",
+    "card": {
+      "available": "Muster {{version}} is available",
+      "availableDetail": "Update downloads it while you keep working.",
+      "failed": "That did not finish. Update tries again.",
+      "installing": "Installing Muster {{version}}…",
+      "downloading": "Downloading Muster {{version}}…",
+      "installingDetail": "Your sessions keep running.",
+      "installed": "Muster {{version}} is installed",
+      "downloaded": "Muster {{version}} is downloaded",
+      "installedDetail": "Restart to start using it. Restarting ends running sessions; you are asked first.",
+      "installedLater": "Restart now, or later: it opens the next time Muster starts.",
+      "installerFailed": "The update did not install. Restart now tries again."
+    }
   }
 }

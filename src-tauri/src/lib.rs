@@ -22,6 +22,7 @@ mod shell;
 mod store;
 mod sync;
 mod transcript;
+mod update;
 mod window;
 mod workspace;
 mod worktree;
@@ -106,6 +107,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(pty::Sessions::default())
         .manage(pty::Exits::default())
         .manage(store::Store::default())
@@ -114,6 +116,7 @@ pub fn run() {
         .manage(ghost::Ghost::default())
         .manage(close::Words::default())
         .manage(diagnostics::Watchdog::default())
+        .manage(update::Updates::default())
         .setup(|app| {
             diagnostics::record_panics();
             log::info!(
@@ -184,6 +187,10 @@ pub fn run() {
             diagnostics::log_heartbeat,
             diagnostics::log_write,
             diagnostics::log_path,
+            update::update_check,
+            update::update_current,
+            update::update_install,
+            update::update_restart,
         ])
         .on_window_event(|window, event| match event {
             // Quitting over a mid-turn agent throws away work that cannot be
@@ -254,21 +261,23 @@ pub fn run() {
                 return;
             }
             if matches!(event, tauri::RunEvent::Exit) {
-                handle.state::<diagnostics::Watchdog>().quit();
-                handle.state::<pty::Sessions>().end_all();
-                // Saved here rather than left to the plugin's own window
-                // hooks, for the reason the cleanup above is here: `Cmd+Q` and
-                // the app menu's Quit emit only `LoopDestroyed`, so a window
-                // never sees `CloseRequested` or `Destroyed` — and the most
-                // common quit gesture on macOS would silently save nothing.
-                let _ = handle.save_window_state(
-                    StateFlags::SIZE
-                        | StateFlags::POSITION
-                        | StateFlags::MAXIMIZED
-                        | StateFlags::FULLSCREEN,
-                );
+                shut_down(handle);
             }
         });
+}
+
+/// What every way out of the app runs: a quit, a restart into an update, and
+/// Windows' update installer, which exits the process without a `RunEvent`.
+fn shut_down(handle: &tauri::AppHandle) {
+    handle.state::<diagnostics::Watchdog>().quit();
+    handle.state::<pty::Sessions>().end_all();
+    // Saved here rather than left to the plugin's own window hooks: `Cmd+Q`
+    // and the app menu's Quit emit only `LoopDestroyed`, so a window never
+    // sees `CloseRequested` or `Destroyed` — and the most common quit gesture
+    // on macOS would silently save nothing.
+    let _ = handle.save_window_state(
+        StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN,
+    );
 }
 
 /// The shortcut-swallowing plugin, with the native Windows path actually

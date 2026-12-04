@@ -128,5 +128,33 @@
     "pending_other": "{{count}} 項檢查執行中",
     "passed_other": "{{count}} 項檢查通過",
     "label": "拉取請求 {{repo}}#{{number}}，{{state}} — 在 GitHub 開啟"
+  },
+  "update": {
+    "install": "更新至 {{version}}",
+    "installTitle": "在你工作時下載並準備好 Muster {{version}}；工作階段會繼續執行。重新啟動到新版本是另一次點按。",
+    "installing": "正在安裝 {{version}}…",
+    "downloading": "正在下載 {{version}}…",
+    "restartToUpdate": "重新啟動以更新",
+    "restartHint": "重新啟動並改用 Muster {{version}}。執行中的工作階段會結束，結束前會先詢問你。",
+    "restartTitle": "要重新啟動以更新 Muster 嗎？",
+    "restartBody_other": "仍有 {{count}} 個工作階段在執行。重新啟動會一併終止它們及其啟動的所有程式。",
+    "restart": "重新啟動",
+    "cancel": "取消",
+    "update": "更新",
+    "restartNow": "立即重新啟動",
+    "later": "稍後",
+    "card": {
+      "available": "Muster {{version}} 已推出",
+      "availableDetail": "按「更新」會在你繼續工作時下載。",
+      "failed": "沒有完成。按「更新」再試一次。",
+      "installing": "正在安裝 Muster {{version}}…",
+      "downloading": "正在下載 Muster {{version}}…",
+      "installingDetail": "工作階段會繼續執行。",
+      "installed": "Muster {{version}} 已安裝",
+      "downloaded": "Muster {{version}} 已下載",
+      "installedDetail": "重新啟動即可開始使用。重新啟動會結束執行中的工作階段，結束前會先詢問你。",
+      "installedLater": "現在或稍後重新啟動皆可：下次啟動 Muster 時就會使用新版本。",
+      "installerFailed": "更新沒有安裝。按「立即重新啟動」再試一次。"
+    }
   }
 }

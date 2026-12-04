@@ -16,6 +16,19 @@
     "label": "言語",
     "matchSystem": "システムに合わせる"
   },
+  "updates": {
+    "label": "アップデート",
+    "hint": "現在は Muster {{version}} です。新しいリリースはカードとステータスバーに表示され、自動確認は起動時とおよそ 6 時間ごとに GitHub に問い合わせます。",
+    "control": "アップデートを自動で確認",
+    "checkNow": "今すぐ確認",
+    "checking": "確認中…",
+    "current": "最新です",
+    "found": "アップデートがあります",
+    "failed": "確認できませんでした",
+    "ready": "再起動するとアップデートが完了します",
+    "installing": "インストール中…",
+    "downloading": "ダウンロード中…"
+  },
   "defaultAgent": {
     "label": "既定のエージェント",
     "hint": "タブを開いたときに選択済みにします"

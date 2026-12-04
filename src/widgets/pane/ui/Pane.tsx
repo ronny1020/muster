@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type SyntheticEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -99,7 +100,7 @@ import {
   type NoticeCardsProps,
 } from '../../../features/notices/ui/NoticeCards'
 import { useKeyChange } from '../../../shared/lib/useKeyChange'
-import { useInside } from '../../../shared/lib/useHold'
+import { useFrozen, useInside } from '../../../shared/lib/useHold'
 
 /** How close a bell and a broadcast must be to be one turn announced twice. */
 const SAME_TURN_MS = 4000
@@ -135,6 +136,10 @@ export interface PaneProps {
   onLaunch: (request: LaunchRequest) => void
   /** Passed rather than dispatched here: a new tab's id is minted in `App`. */
   onOpenSettings: () => void
+  /** The app's update control, for the status bar; one per window, from `App`. */
+  updateControl?: ReactNode
+  /** The update card, for the tab with the keyboard alone, as `notices` is. */
+  updateCard?: ReactNode
   dispatch: (action: DeckAction) => void
   /** News about a tab, for the cards the other tabs show. */
   onNotice: (tabId: string, event: NoticeEvent) => void
@@ -176,6 +181,8 @@ export function Pane({
   onActivate,
   onLaunch,
   onOpenSettings,
+  updateControl,
+  updateCard,
   dispatch,
   onNotice,
   notices,
@@ -511,6 +518,13 @@ export function Pane({
   // One hold for both stacks in the corner: either one moving would slide
   // the other under the pointer.
   const corner = useInside(shown)
+  // An update card arriving into a held corner would push the cards below it
+  // out from under the pointer, so it waits for the hold to end.
+  const { frozen: cardWasThere } = useFrozen(
+    corner.inside,
+    (mounting) => !mounting && Boolean(updateCard),
+  )
+  const cornerCard = cardWasThere === false ? null : updateCard
 
   const home = useHomeDir()
   const [preview, setPreview] = useState<ImagePreviewState>({
@@ -852,9 +866,12 @@ export function Pane({
               onLaunch={onLaunch}
               start={tab.content.start}
             />
-            {notices && (
+            {(notices || cornerCard) && (
               <div {...corner.props} className={`${CARD_CORNER} top-3`}>
-                <NoticeCards {...notices} holding={corner.inside} />
+                {cornerCard}
+                {notices && (
+                  <NoticeCards {...notices} holding={corner.inside} />
+                )}
               </div>
             )}
           </div>
@@ -910,6 +927,7 @@ export function Pane({
                 // Clear of the find bar, which sits in the same corner.
                 className={`${CARD_CORNER} ${tab.findOpen ? 'top-14' : 'top-3'}`}
               >
+                {cornerCard}
                 {notices && (
                   <NoticeCards {...notices} holding={corner.inside} />
                 )}
@@ -1104,6 +1122,7 @@ export function Pane({
             // click on the one you are looking at closes it.
             onShowHistory={toggleHistory}
             onOpenSettings={onOpenSettings}
+            updateControl={updateControl}
           />,
           footer,
         )}

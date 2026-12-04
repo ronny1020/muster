@@ -64,8 +64,20 @@ Runs on macOS, Windows and Linux. On Windows a tab can run inside WSL.
 The download is the whole app on macOS and Linux. On Windows the installer
 fetches Microsoft's WebView2 runtime if the machine does not already have it.
 
-Muster does not update itself — it has no updater and phones nothing home, which
-is the other half of what the Privacy section below promises.
+After that, Muster checks for its own updates. It asks GitHub for a newer release at launch
+and about every six hours. A card in the corner says what it found — "Muster
+0.9.3 is available" — and **Update** downloads it while you keep working; then
+**Restart now** restarts into it, or **Later** puts the card away in that window
+until the next step. On macOS and Linux later means the next time Muster starts.
+On Windows, whose installer has to replace the running app, the download waits
+in memory and the installer runs on **Restart now**; quit without it and the
+next launch offers the update again. The status bar keeps the same two steps,
+**Update to 0.9.3** and **Restart to update**, after the card is gone. A restart
+ends every running session, so it never happens on its own, and it asks first
+when sessions are running. The package is signed, and Muster refuses one whose
+signature does not match the key built into it. Settings → General → **Updates**
+turns the check off or runs it now. The package-manager commands below still
+work too.
 
 ### 🍎 macOS
 
@@ -86,6 +98,10 @@ right-click → _Open_ the first time.
 
 #### Update
 
+**Update to …** in the status bar is the short way, and needs no `xattr`: the
+app downloads the update itself, so macOS never quarantines it. Or through
+Homebrew:
+
 ```bash
 brew update && brew upgrade --cask muster && xattr -cr /Applications/Muster.app
 ```
@@ -93,7 +109,9 @@ brew update && brew upgrade --cask muster && xattr -cr /Applications/Muster.app
 `brew update` is what refreshes the tap; without it Homebrew compares against
 the version it last saw and reports nothing to do. The `xattr -cr` is needed
 again for the same reason as on install: the upgrade puts down a fresh
-quarantined copy.
+quarantined copy. Name the cask as above: a plain `brew upgrade` skips Muster,
+which updates itself, and 0.9.2 and earlier have no **Update to …** of their
+own, so this command is how they move to a version that does.
 
 **macOS will ask for folder permissions again afterwards, and that is
 expected.** The app is ad-hoc signed, so macOS identifies it by the binary's
@@ -131,6 +149,9 @@ the current user, so no admin prompt.
 
 #### Update
 
+**Update**, then **Restart now**, from the card or the status bar, or through
+Scoop:
+
 ```powershell
 scoop update
 scoop update muster
@@ -138,6 +159,9 @@ scoop update muster
 
 `scoop update` on its own refreshes the bucket; the second line is what moves
 the app.
+
+Scoop does not see an update made from the app, so `scoop status` may still
+name the version it installed until the next `scoop update muster`.
 
 #### Remove
 
@@ -158,6 +182,9 @@ Everything comes from the
 | `.deb`      | `sudo apt install ./Muster_*_amd64.deb`             | same command, newer file | `sudo apt remove muster` |
 | `.rpm`      | `sudo dnf install ./Muster-*.x86_64.rpm`            | same command, newer file | `sudo dnf remove muster` |
 
+The status bar offers updates on Linux too, but updating from it has not been
+tried there yet; the commands above are the tested way.
+
 ### ⚠️ Why the warnings
 
 This project has not bought a code-signing certificate — an Apple Developer
@@ -177,26 +204,29 @@ and Scoop routes additionally verify a checksum recorded in their manifests.
 
 ### 🕶️ Privacy
 
-Muster makes two kinds of network request of its own. One is the hover
+Muster makes three kinds of network request of its own. One is the hover
 preview: resting the pointer on a web link fetches that page, and the image it
-names — any address the link names, `localhost` included. A Stack Exchange question
-is asked of `api.stackexchange.com` instead, and its site's icon of
-`cdn.sstatic.net`. A link you click opens in
-your browser, which makes that request. It has no telemetry, no update check, and no accounts — it
-reads your filesystem and git state, and runs the CLIs you point it at, locally.
-Those CLIs do talk to their own providers, on their own terms, exactly as they
-would in your usual terminal. The drawers' **Pull** and **Push** run your own
-`git` against your own remote, and only when you press them. **Pull request in
-the footer** has your own `gh` ask GitHub about the branch of the tab on screen
-once a minute — a request made with no gesture at all. It is on by
-default, shows nothing without `gh` and a working GitHub login, sends nothing
-until `gh` holds a login — an expired one is still tried — and is turned off
-in Settings. The other kind is **Without gh, ask GitHub directly**, off by
-default: with it on and `gh` missing or signed out, Muster itself asks
-`api.github.com` about a pushed branch of a github.com repository, with no
-login and no gesture, keeping each answer five minutes. A private repository's
-name and branch are sent too, and GitHub answers that there is no such
-repository.
+names — any address the link names, `localhost` included. A Stack Exchange
+question is asked of `api.stackexchange.com` instead, and its site's icon of
+`cdn.sstatic.net`. A link you click opens in your browser, which makes that
+request. It has no telemetry and no accounts — it reads your filesystem and git
+state, and runs the CLIs you point it at, locally. Those CLIs do talk to their
+own providers, on their own terms, exactly as they would in your usual terminal.
+The drawers' **Pull** and **Push** run your own `git` against your own remote,
+and only when you press them. **Pull request in the footer** has your own `gh`
+ask GitHub about the branch of the tab on screen once a minute — a request made
+with no gesture at all. It is on by default, shows nothing without `gh` and a
+working GitHub login, sends nothing until `gh` holds a login — an expired one is
+still tried — and is turned off in Settings. The second is **Without gh, ask
+GitHub directly**, off by default: with it on and `gh` missing or signed out,
+Muster itself asks `api.github.com` about a pushed branch of a github.com
+repository, with no login and no gesture, keeping each answer five minutes. A
+private repository's name and branch are sent too, and GitHub answers that there
+is no such repository. The third is the update check: at launch and about every
+six hours Muster fetches `latest.json` from this project's latest GitHub
+release, which tells GitHub nothing beyond the request itself. It downloads an
+update only when you click **Update** on the card or **Update to …** in the
+status bar, and **Updates** in Settings turns the check off.
 
 The agent CLIs are separate, and Muster deliberately does not bundle them.
 Install whichever you use — `claude`, `codex`, `agy` — and check each runs in
@@ -344,6 +374,8 @@ Along the bottom of each tab:
   without its shell command — VS Code's `code` only exists if you ran "Shell
   Command: Install 'code' command" from its palette, and most people never
   have.
+- **Update to … / Restart to update** — a newer Muster, when there is one. See
+  "Install".
 - **The gear**, at the far right, opens Settings. The bar is there on every
   tab, including one that has not launched anything yet, so the gear always is
   too.
@@ -938,10 +970,11 @@ instead, so they reach the next session rather than the ones already going:
 mode** — for which the status bar's
 Clicks / Scrollback control is the way to change a tab that is already open.
 
-- **Language** — English (US or UK), 繁體中文, 简体中文 or 日本語. _Match
-  system_, the default, follows the first of your OS's preferred languages that
-  Muster speaks, and American English otherwise. Switching never restarts a
-  session.
+- **General** — the **Language**: English (US or UK), 繁體中文, 简体中文 or
+  日本語. _Match system_, the default, follows the first of your OS's preferred
+  languages that Muster speaks, and American English otherwise. Switching never restarts a
+  session. **Updates** shows the version you are on, checks by hand, and turns
+  the automatic check off.
 - **New tabs** — which agent and directory to start on, and the **Terminal
   mode** a tab opens in: _Clicks_, which hands the mouse to Claude Code's own
   prompts, subagents and shells and reads the dots from its transcript, or

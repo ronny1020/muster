@@ -512,6 +512,7 @@ closing another tab's panel.
 - An editor installed on macOS usually has no shell command.
 - Windows has no frame, and the two window configs must say the same things.
 - A patch must come back from git verbatim.
+- An update never restarts on its own.
 - Keep command-line building platform-independent.
 
 **In [`src/features/review/AGENTS.md`](src/features/review/AGENTS.md)** — the review panel:

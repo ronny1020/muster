@@ -21,6 +21,12 @@ cask "muster" do
   # The build is ad-hoc signed rather than notarized, so Gatekeeper refuses a
   # quarantined copy. Homebrew 6 removed `--no-quarantine`, which leaves
   # `xattr -cr /Applications/Muster.app` after installing as the only route.
+
+  # The app updates itself from its own GitHub release, so `brew upgrade`
+  # without the cask's name leaves it alone rather than reinstalling a
+  # quarantined copy over an update already running.
+  auto_updates true
+
   app "Muster.app"
 
   zap trash: [

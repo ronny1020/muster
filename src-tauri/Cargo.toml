@@ -40,6 +40,7 @@ font-kit = { version = "0.14", features = ["source-fontconfig-dlopen"] }
 sys-locale = "0.3"
 tauri-plugin-log = "2"
 log = "0.4"
+tauri-plugin-updater = "2"
 
 # A debugging aid, never shipped. It opens a local socket that executes
 # arbitrary JavaScript in this app's webview and simulates input, which is a

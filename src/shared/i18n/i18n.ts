@@ -120,5 +120,12 @@ export function setLanguage(setting: LanguageSetting) {
   if (next !== i18n.language) void i18n.changeLanguage(next)
 }
 
+/**
+ * Interpolation delimiters nothing in a catalog uses, so `{{count}}` survives
+ * into a template for Rust: the plural form is picked in the webview, and the
+ * number filled in by the backend, which counts what a native dialog is about.
+ */
+export const KEEP_PLACEHOLDERS = { prefix: '\u0000', suffix: '\u0000' }
+
 /** The language in use, as a BCP 47 tag for `Intl`. */
 export const currentLocale = () => i18n.language

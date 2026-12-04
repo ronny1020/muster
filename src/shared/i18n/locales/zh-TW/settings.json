@@ -16,6 +16,19 @@
     "label": "語言",
     "matchSystem": "跟隨系統"
   },
+  "updates": {
+    "label": "更新",
+    "hint": "目前是 Muster {{version}}。有新版本時會以卡片及狀態列提供更新；自動檢查會在啟動時及約每六小時向 GitHub 詢問一次。",
+    "control": "自動檢查更新",
+    "checkNow": "立即檢查",
+    "checking": "檢查中…",
+    "current": "已是最新版本",
+    "found": "有可用的更新",
+    "failed": "無法檢查",
+    "ready": "重新啟動以完成更新",
+    "installing": "安裝中…",
+    "downloading": "正在下載…"
+  },
   "defaultAgent": {
     "label": "預設代理程式",
     "hint": "開啟分頁時預先選取"

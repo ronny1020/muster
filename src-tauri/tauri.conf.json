@@ -59,5 +59,17 @@
         "installMode": "currentUser"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA3RUNFMkQzNEM0RTU1MEEKUldRS1ZVNU0wK0xzQjV5RjNQS1BOTGlrU1lJMmhDcjZST2dMbVczZlZsdURtMzdBZFY2c0gzQW8K",
+      "endpoints": [
+        "https://github.com/ronny1020/muster/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

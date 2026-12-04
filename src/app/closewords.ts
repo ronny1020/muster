@@ -1,14 +1,7 @@
 import type { TFunction } from 'i18next'
 
-import { i18n } from '../shared/i18n/i18n'
+import { i18n, KEEP_PLACEHOLDERS } from '../shared/i18n/i18n'
 import { type CloseWords, sendCloseWords } from '../shared/ipc'
-
-/**
- * Delimiters nothing in a catalog uses, so `{{count}}` survives into the
- * template: the plural form is picked here, the number is filled in by Rust,
- * which is the side that counts the sessions when the close happens.
- */
-const KEEP_PLACEHOLDERS = { prefix: '\u0000', suffix: '\u0000' }
 
 /** The close dialog's words in the language `t` speaks. */
 export function closeWords(t: TFunction<'chrome'>): CloseWords {

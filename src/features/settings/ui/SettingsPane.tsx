@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
+import { getVersion } from '@tauri-apps/api/app'
 
 import { AGENTS, pickableAgent } from '../../../entities/agent/model/agents'
 import { useBackground } from '../../../shared/lib/useBackground'
@@ -9,14 +10,19 @@ import { useEditors } from '../../../shared/lib/useEditors'
 import { useSettings } from '../../../entities/preferences/model/useSettings'
 
 import {
+  checkForUpdate,
   type FontFamily,
+  type UpdateSnapshot,
+  type UpdateState,
   fontFamilies,
   logPath,
+  newest,
+  onUpdate,
   pickDirectory,
   pickImage,
   report,
 } from '../../../shared/ipc'
-import { revealLabel } from '../../../shared/lib/platform'
+import { IS_WINDOWS, revealLabel } from '../../../shared/lib/platform'
 import {
   clearRecentDirs,
   recentDirs,
@@ -119,6 +125,7 @@ export function SettingsPane() {
               ))}
             </select>
           </Row>
+          <UpdatesRow />
         </Group>
 
         <Group title={t('groups.newTabs')}>
@@ -591,6 +598,97 @@ function Toggle({
       className="size-4 accent-primary"
     />
   )
+}
+
+/** Where a check by hand has got. */
+type Asked = 'checking' | 'answered' | 'failed'
+
+/** What a check by hand found, as it moves on: installed, say. */
+type Found = 'current' | 'found' | 'installing' | 'downloading' | 'ready'
+
+/**
+ * Whether to look for updates, the version running, and a check by hand. What
+ * a check finds is offered in a card and the status bar, which install it.
+ */
+function UpdatesRow() {
+  const { settings, update } = useSettings()
+  const { t } = useTranslation('settings')
+  const [version, setVersion] = useState('')
+  const [asked, setAsked] = useState<Asked | null>(null)
+  // Every change, held from the first render: a check's reply and an event
+  // can cross, and only the revision says which is newer.
+  const [seen, setSeen] = useState<UpdateSnapshot | null>(null)
+  useEffect(() => {
+    const running = { live: true }
+    void showVersion(running, setVersion)
+    return () => {
+      running.live = false
+    }
+  }, [])
+  useEffect(() => {
+    const unlisten = onUpdate((next) => setSeen((prev) => newest(prev, next)))
+    return () => void unlisten.then((stop) => stop())
+  }, [])
+
+  const check = async () => {
+    setAsked('checking')
+    try {
+      const reply = await checkForUpdate(true)
+      setSeen((prev) => newest(prev, reply))
+      setAsked('answered')
+    } catch (error) {
+      report(error)
+      setAsked('failed')
+    }
+  }
+  const word = asked === 'answered' ? checkOutcome(seen?.update ?? null) : asked
+
+  return (
+    <Row
+      label={t('updates.label')}
+      hint={t('updates.hint', { version: version || '…' })}
+    >
+      <span className="flex items-center gap-2">
+        <span role="status" className="text-faint">
+          {word && t(`updates.${word}`)}
+        </span>
+        <button
+          type="button"
+          disabled={asked === 'checking'}
+          onClick={() => void check()}
+          className="h-8 rounded-lg border border-line bg-surface px-3 hover:bg-surface-hover disabled:opacity-50"
+        >
+          {t('updates.checkNow')}
+        </button>
+        <Toggle
+          checked={settings.checkForUpdates}
+          onChange={(checkForUpdates) => update({ checkForUpdates })}
+          label={t('updates.control')}
+        />
+      </span>
+    </Row>
+  )
+}
+
+const OUTCOME: Record<UpdateState['stage'], Found> = {
+  available: 'found',
+  installing: 'installing',
+  installed: 'ready',
+}
+
+/** Windows' Update only downloads; its installer runs on the restart. */
+const checkOutcome = (found: UpdateState | null): Found => {
+  if (!found) return 'current'
+  if (IS_WINDOWS && found.stage === 'installing') return 'downloading'
+  return OUTCOME[found.stage]
+}
+
+async function showVersion(
+  running: { live: boolean },
+  set: (version: string) => void,
+) {
+  const version = await getVersion()
+  if (running.live) set(version)
 }
 
 /**

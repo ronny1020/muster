@@ -169,6 +169,7 @@ building.
 | Linked worktrees: layout, nested trees, held branches                  | `src-tauri/src/worktree.rs`                                          |
 | A branch's pull request, asked of the user's `gh`                      | `src-tauri/src/pull_request.rs`                                      |
 | The same, asked of GitHub's public API when `gh` cannot answer         | `src-tauri/src/github_api.rs`                                        |
+| Checking for, installing and restarting into an update                 | `src-tauri/src/update.rs`, `src/features/update`                     |
 | Commands exposed to the frontend                                       | `src-tauri/src/lib.rs`                                               |
 | Typed wrappers over those commands                                     | `src/shared/ipc.ts`                                                  |
 | Tab state, as a pure reducer                                           | `src/entities/tab/model/deck.ts`                                     |
@@ -311,7 +312,7 @@ modules.
 src/app/        composition root — App, main, the stylesheet, shortcut wiring
 src/widgets/    surfaces that compose several features — Pane, TabStrip
 src/features/   one capability each — terminal, workspace, launch, settings,
-                review, journal, fleet, sync, notices
+                review, journal, fleet, sync, notices, update
 src/entities/   vocabulary features share — tab, agent, preferences, transcript
 src/shared/     ipc.ts, lib/ for contained libraries, ui/ for presentation
                 with no domain in it
@@ -561,7 +562,9 @@ Match the surrounding code. The parts worth stating:
 ## Releasing
 
 Bump the version in three files, push a `v*` tag, review the draft release,
-publish, then move the Homebrew and Scoop manifests.
+publish, then move the Homebrew and Scoop manifests. A release needs the
+`release` environment's `TAURI_SIGNING_PRIVATE_KEY` secret, which signs the
+packages installed copies update from.
 [docs/RELEASE.md](docs/RELEASE.md) is the runbook.
 
 ## Verifying an install
