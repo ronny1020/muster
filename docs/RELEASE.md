@@ -106,7 +106,9 @@ shasum -a 256 /tmp/rel/*
 ```
 
 - `ronny1020/homebrew-tap` → `Casks/muster.rb`: `version`, `sha256 arm:`,
-  `sha256 intel:`
+  `sha256 intel:`, and `auto_updates true` above `app "Muster.app"` if the
+  cask lacks it — without it a plain `brew upgrade` replaces an app that
+  updated itself
 - `ronny1020/scoop-bucket` → `bucket/muster.json`: `version`, the `64bit.hash`,
   and the version inside `64bit.url`
 
