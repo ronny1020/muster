@@ -27,28 +27,33 @@ export function useUpdate(enabled: boolean): UpdateState | null {
   const [snapshot, setSnapshot] = useState<UpdateSnapshot | null>(null)
 
   useEffect(() => {
-    const unlisten = onUpdate((next) =>
-      setSnapshot((prev) => newest(prev, next)),
-    )
-    return () => void unlisten.then((stop) => stop())
-  }, [])
-
-  useEffect(() => {
     const apply = (next: UpdateSnapshot) =>
       setSnapshot((prev) => newest(prev, next))
-    if (!enabled) {
-      void ask(currentUpdate, apply)
-      return
+    const listening = onUpdate(apply)
+    const read = enabled ? () => checkForUpdate(false) : currentUpdate
+    void listenThenAsk(listening, () => ask(read, apply))
+    const timer = enabled
+      ? setInterval(() => void ask(read, apply), CHECK_EVERY_MS)
+      : undefined
+    return () => {
+      clearInterval(timer)
+      void listening.then((stop) => stop())
     }
-    void ask(() => checkForUpdate(false), apply)
-    const timer = setInterval(
-      () => void ask(() => checkForUpdate(false), apply),
-      CHECK_EVERY_MS,
-    )
-    return () => clearInterval(timer)
   }, [enabled])
 
   return snapshot?.update ?? null
+}
+
+/**
+ * Reads only once the listener is in: a change sent between a read and the
+ * listener would otherwise never reach this window.
+ */
+async function listenThenAsk(
+  listening: Promise<unknown>,
+  first: () => Promise<void>,
+) {
+  await listening
+  await first()
 }
 
 async function ask(

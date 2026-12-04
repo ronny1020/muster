@@ -79,6 +79,10 @@ struct Found {
     /// A restart is under way, its question perhaps on screen: a second one,
     /// from another control, is refused rather than asked twice.
     restarting: bool,
+    /// Counts the checks sent, so one answering after a later one is dropped.
+    asked: u64,
+    /// Windows' installer ended the sessions before it tried to start.
+    ended: bool,
 }
 
 impl Found {
@@ -138,12 +142,21 @@ pub async fn update_check(app: AppHandle, force: bool) -> Result<Snapshot, Strin
         return Err("updates are off in a development build".into());
     }
     let updates = app.state::<Updates>();
-    {
-        let found = updates.lock();
-        if !due(found.checked, SystemTime::now(), force) {
+    let ticket = {
+        let mut found = updates.lock();
+        // One being installed is the one the user asked for, and one installed
+        // runs from the restart, whose own check finds anything later: only a
+        // check by hand still asks, and an offline window still sees it.
+        let prepared = matches!(
+            found.update,
+            Some((_, Stage::Installing | Stage::Installed))
+        );
+        if !due(found.checked, SystemTime::now(), force) || (prepared && !force) {
             return Ok(found.snapshot());
         }
-    }
+        found.asked += 1;
+        found.asked
+    };
     // From when it was asked, so a window's timer a span later finds it due.
     let asked = SystemTime::now();
     let latest = updater(&app)
@@ -152,13 +165,15 @@ pub async fn update_check(app: AppHandle, force: bool) -> Result<Snapshot, Strin
         .await
         .map_err(|error| error.to_string())?;
     Ok(updates.change(&app, |found| {
-        found.checked = Some(asked);
-        // One being installed is the one the user asked for, and one installed
-        // runs from the restart, whose own check finds anything later.
-        if !matches!(
+        let stale = found.asked != ticket;
+        let prepared = matches!(
             found.update,
             Some((_, Stage::Installing | Stage::Installed))
-        ) {
+        );
+        if !stale {
+            found.checked = Some(asked);
+        }
+        if !stale && !prepared {
             let same = matches!(
                 (&found.update, &latest),
                 (Some((was, _)), Some(now)) if was.version == now.version
@@ -205,15 +220,31 @@ pub async fn update_restart(app: AppHandle, words: RestartWords) -> Result<bool,
 
 async fn restart(app: &AppHandle, words: &RestartWords) -> Result<bool, String> {
     install(app).await?;
-    let live = app.state::<pty::Sessions>().live();
-    if live > 0 && !ask(app, words, live) {
-        return Ok(false);
+    // Counted again once answered: a session started while the question was
+    // on screen ends too, and the user has not been told about it.
+    let mut told = 0;
+    loop {
+        let live = app.state::<pty::Sessions>().live();
+        if live <= told {
+            break;
+        }
+        if !ask(app, words, live) {
+            return Ok(false);
+        }
+        told = live;
     }
     let updates = app.state::<Updates>();
     if updates.lock().failed {
         updates.change(app, |found| found.failed = false);
     }
     if let Err(error) = run_installer(app) {
+        // Past `on_before_exit` the sessions are gone, so the app restarts as
+        // it is rather than stay open over ended terminals; the tabs reopen,
+        // and the update is offered again.
+        if updates.lock().ended {
+            app.request_restart();
+            return Ok(true);
+        }
         updates.change(app, |found| found.failed = true);
         return Err(error);
     }
@@ -307,9 +338,8 @@ async fn prepare(update: &Update) -> tauri_plugin_updater::Result<Option<Vec<u8>
 /// nothing is held, and the restart alone runs the new version.
 fn run_installer(app: &AppHandle) -> Result<(), String> {
     // Copied out, and the lock let go: the installer's exit runs `shut_down`,
-    // which waits on the main thread. Kept, too: the plugin runs `shut_down`
-    // before it starts the installer, so one that fails to start leaves the
-    // app running with its sessions already ended, and the retry needs it.
+    // which waits on the main thread. Kept, too, for a retry after a failure
+    // before the sessions ended.
     let updates = app.state::<Updates>();
     let held = {
         let found = updates.lock();
@@ -334,7 +364,10 @@ fn updater(app: &AppHandle) -> tauri_plugin_updater::Result<Updater> {
                 .connect_timeout(STALL_AFTER)
                 .read_timeout(STALL_AFTER)
         })
-        .on_before_exit(move || crate::shut_down(&handle))
+        .on_before_exit(move || {
+            handle.state::<Updates>().lock().ended = true;
+            crate::shut_down(&handle);
+        })
         .build()
 }
 

@@ -64,7 +64,7 @@ Runs on macOS, Windows and Linux. On Windows a tab can run inside WSL.
 The download is the whole app on macOS and Linux. On Windows the installer
 fetches Microsoft's WebView2 runtime if the machine does not already have it.
 
-After that, Muster updates itself. It asks GitHub for a newer release at launch
+After that, Muster checks for its own updates. It asks GitHub for a newer release at launch
 and about every six hours. A card in the corner says what it found — "Muster
 0.9.3 is available" — and **Update** downloads it while you keep working; then
 **Restart now** restarts into it, or **Later** puts the card away in that window
@@ -109,7 +109,9 @@ brew update && brew upgrade --cask muster && xattr -cr /Applications/Muster.app
 `brew update` is what refreshes the tap; without it Homebrew compares against
 the version it last saw and reports nothing to do. The `xattr -cr` is needed
 again for the same reason as on install: the upgrade puts down a fresh
-quarantined copy.
+quarantined copy. Name the cask as above: a plain `brew upgrade` skips Muster,
+which updates itself, and 0.9.2 and earlier have no **Update to …** of their
+own, so this command is how they move to a version that does.
 
 **macOS will ask for folder permissions again afterwards, and that is
 expected.** The app is ad-hoc signed, so macOS identifies it by the binary's

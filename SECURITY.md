@@ -512,12 +512,13 @@ the backend verified. Code running in the webview can already run commands
 through `pty_spawn`, so being able to call them grants nothing new.
 
 A restart ends every session in every window, so it happens only on a click and
-asks first when sessions are running — after the download, so the sessions it
-counts are the ones the restart ends. On Windows **Update** only downloads the
+asks first when sessions are running — after the download, and again if a
+session started while it asked, so the sessions it counts are the ones the
+restart ends. On Windows **Update** only downloads the
 package; the installer, which has to replace the running executable, runs on
 the restart, and the sessions end before it starts. A package that fails its
 signature check is refused before anything ends; an installer that then fails
-to start leaves the app running with those sessions already ended.
+to start restarts the app as it is, since its sessions have already ended.
 
 ## What the message rail says, and what it does not
 

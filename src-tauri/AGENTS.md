@@ -614,17 +614,22 @@ every window, so `update.rs` restarts only from `update_restart` — a click —
 and asks first when any session is running, with words the webview sends in
 the interface language. It goes through `request_restart`, never `restart`,
 so `RunEvent::Exit` and its cleanup run. It asks after the download, so the
-sessions it counts are the ones the restart ends. Installing is a step of its
+sessions it counts are the ones the restart ends, and counts again once
+answered, asking again if a session started meanwhile. Installing is a step of its
 own: on macOS and Linux the new bundle replaces the old one on disk while it
 keeps running; Windows' installer must replace the running executable and
 exits the app, so there `update_install` only downloads and holds the package,
-and `update_restart` runs the installer. A development build never checks:
+and `update_restart` runs the installer. That installer ends the sessions
+before it tries to start, so one that then fails — its UAC prompt declined,
+say — restarts the app as it is rather than leave it over ended terminals.
+A development build never checks:
 the updater replaces the directory the executable runs from, and from
 `bun run dev` that is `target/debug`.
 
 The check is cached for six hours in the backend, so every window may ask on
 its own timer and GitHub hears from the app at that cadence however many are
-open, and each change of stage is emitted to every window — from inside the
+open. A check answering after a later one is dropped, and once an update is
+being installed or is installed only a check by hand asks GitHub. Each change of stage is emitted to every window — from inside the
 `Updates` lock, so they hear the changes in order. Each change also raises a
 `revision` that every reply carrying the state carries too, and a window keeps
 whichever it holds is highest: replies and events travel separately, so

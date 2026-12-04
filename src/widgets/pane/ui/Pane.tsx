@@ -100,7 +100,7 @@ import {
   type NoticeCardsProps,
 } from '../../../features/notices/ui/NoticeCards'
 import { useKeyChange } from '../../../shared/lib/useKeyChange'
-import { useInside } from '../../../shared/lib/useHold'
+import { useFrozen, useInside } from '../../../shared/lib/useHold'
 
 /** How close a bell and a broadcast must be to be one turn announced twice. */
 const SAME_TURN_MS = 4000
@@ -518,6 +518,13 @@ export function Pane({
   // One hold for both stacks in the corner: either one moving would slide
   // the other under the pointer.
   const corner = useInside(shown)
+  // An update card arriving into a held corner would push the cards below it
+  // out from under the pointer, so it waits for the hold to end.
+  const { frozen: cardWasThere } = useFrozen(
+    corner.inside,
+    (mounting) => !mounting && Boolean(updateCard),
+  )
+  const cornerCard = cardWasThere === false ? null : updateCard
 
   const home = useHomeDir()
   const [preview, setPreview] = useState<ImagePreviewState>({
@@ -859,9 +866,9 @@ export function Pane({
               onLaunch={onLaunch}
               start={tab.content.start}
             />
-            {(notices || updateCard) && (
+            {(notices || cornerCard) && (
               <div {...corner.props} className={`${CARD_CORNER} top-3`}>
-                {updateCard}
+                {cornerCard}
                 {notices && (
                   <NoticeCards {...notices} holding={corner.inside} />
                 )}
@@ -920,7 +927,7 @@ export function Pane({
                 // Clear of the find bar, which sits in the same corner.
                 className={`${CARD_CORNER} ${tab.findOpen ? 'top-14' : 'top-3'}`}
               >
-                {updateCard}
+                {cornerCard}
                 {notices && (
                   <NoticeCards {...notices} holding={corner.inside} />
                 )}
