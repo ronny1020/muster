@@ -10,10 +10,13 @@ import {
 } from 'react'
 
 import {
+  endedCode,
+  exitLabel,
   type Tab,
   tabDetail,
   tabLabel,
   tabSession,
+  type TabSignal,
   tabSignal,
 } from '../../../entities/tab/model/deck'
 import { useTranslation } from 'react-i18next'
@@ -413,12 +416,19 @@ function TabButton({
       }}
     >
       <StatusDot tab={tab} accent={accent} />
-      <span className="flex-1 truncate font-medium">{title}</span>
-      {detail && (
-        <span className="max-w-[88px] flex-initial truncate text-[11px] text-faint">
-          {detail}
+      {/* The title names the tab and the detail only qualifies it, so the
+          detail gives up its width first; `max-w-full` is what lets a title
+          that cannot shrink still truncate once the detail is gone. */}
+      <span className="flex min-w-0 flex-auto items-center gap-1.5 overflow-hidden">
+        <span className="max-w-full shrink-0 grow truncate font-medium">
+          {title}
         </span>
-      )}
+        {detail && (
+          <span className="max-w-[88px] truncate text-[11px] text-faint">
+            {detail}
+          </span>
+        )}
+      </span>
       <button
         type="button"
         tabIndex={-1}
@@ -459,14 +469,16 @@ const UNREAD_RING =
  * the ink colour — the one ring an agent's accent can never be mistaken
  * for — waiting is solid, and anything else is grey unless the tree has
  * uncommitted changes — an agent that announces nothing stays grey rather
- * than being called idle.
+ * than being called idle. An agent that has exited is a hollow ring.
  * `title` alone would leave the state unreadable to a screen reader, so the
- * same words go in an `sr-only` span.
+ * same text goes in an `sr-only` span, unless the tab's exit text already
+ * says it.
  */
 function StatusDot({ tab, accent }: { tab: Tab; accent: string }) {
   const { t } = useTranslation('chrome')
   const signal = tabSignal(tab)
-  const said = signal && t(`tab.${signal}`)
+  const code = signal === 'exited' ? endedCode(tab) : null
+  const said = code === null ? signal && t(`tab.${signal}`) : exitLabel(code, t)
 
   return (
     <>
@@ -474,17 +486,44 @@ function StatusDot({ tab, accent }: { tab: Tab; accent: string }) {
         aria-hidden="true"
         className={`size-1.5 flex-none rounded-full ${
           signal === 'working' ? 'animate-pulse' : ''
-        } ${signal === 'unread' || signal === 'asking' ? UNREAD_RING : ''}`}
-        style={{
-          // The longhand, so the ring's `bg-clip-content` survives.
-          backgroundColor: signal || tab.dirty ? accent : '#48484f',
-          borderColor: signal === 'asking' ? 'var(--color-ink)' : accent,
-        }}
-        title={said ?? undefined}
+        } ${signal === 'unread' || signal === 'asking' ? UNREAD_RING : ''} ${
+          code === null ? '' : 'border border-solid'
+        }`}
+        style={dotColors({ signal, code, dirty: tab.dirty, accent })}
+        title={said || undefined}
       />
-      {said && <span className="sr-only">{said}</span>}
+      {said && tab.exitCode === null && <span className="sr-only">{said}</span>}
     </>
   )
+}
+
+/**
+ * An ended agent is a hollow ring — grey when it exited cleanly, the danger
+ * colour when it failed — because a solid dot in red reads as the solid dot
+ * of an agent whose accent is near it, and a crash must never pass for a
+ * waiting tab.
+ */
+function dotColors({
+  signal,
+  code,
+  dirty,
+  accent,
+}: {
+  signal: TabSignal
+  code: number | null
+  dirty: boolean
+  accent: string
+}): CSSProperties {
+  if (code !== null)
+    return {
+      backgroundColor: 'transparent',
+      borderColor: code === 0 ? 'var(--color-muted)' : 'var(--color-danger)',
+    }
+  return {
+    // The longhand, so the ring's `bg-clip-content` survives.
+    backgroundColor: signal || dirty ? accent : '#48484f',
+    borderColor: signal === 'asking' ? 'var(--color-ink)' : accent,
+  }
 }
 
 /**

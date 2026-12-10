@@ -807,7 +807,7 @@ export function Pane({
   // an agent that hits a rate limit and exits seconds later must say both.
   const onHandback = useCallback(
     (code: number) => {
-      dispatch({ type: 'handedBack', id: tab.id })
+      dispatch({ type: 'handedBack', id: tab.id, code })
       signalAttention(handbackNotice(code, i18n.getFixedT(null, 'terminal')), {
         fresh: true,
       })
