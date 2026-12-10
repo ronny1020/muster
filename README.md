@@ -40,6 +40,8 @@ years. The point is that Muster knows what is _in_ the tab:
 - 🟠 **Each tab's dot says whether its agent is working** — pulsing while the
   session is still printing, solid once it goes quiet and wants you, and ringed
   in white when what it left on screen is a question or a permission prompt.
+  Once the agent exits it becomes a hollow ring — grey after a clean exit, red
+  after an error.
   It reads the output itself, so it works for every agent and for a plain
   shell. `⌘J` jumps to the next tab that wants you.
 - 🔔 **A finished agent raises a ringed dot on its tab until you look,

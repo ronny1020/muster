@@ -41,6 +41,10 @@ export function parseMovedTab(input: unknown): Tab | null {
       'asking',
     ]),
     handedBack: raw.handedBack === true,
+    handbackCode:
+      typeof raw.handbackCode === 'number' && Number.isInteger(raw.handbackCode)
+        ? raw.handbackCode
+        : null,
     // The receiving window places it among its own columns.
     column: 0,
     content,

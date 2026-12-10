@@ -7,6 +7,7 @@ const sessionTab: Tab = {
   ...newTab('t1'),
   title: 'repo',
   handedBack: true,
+  handbackCode: 3,
   exitCode: null,
   content: {
     type: 'session',

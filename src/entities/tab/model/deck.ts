@@ -81,6 +81,8 @@ export interface Tab {
    * tells the tab to stop offering the agent's controls.
    */
   handedBack: boolean
+  /** The agent's exit code when it handed back, `null` before it has. */
+  handbackCode: number | null
   /** Which column of the window the tab sits in, counted from the left. */
   column: number
   content: TabContent
@@ -143,7 +145,7 @@ export type DeckAction =
   | { type: 'status'; id: string; status: AgentStatus }
   | { type: 'relaunch'; id: string }
   | { type: 'exited'; id: string; code: number }
-  | { type: 'handedBack'; id: string }
+  | { type: 'handedBack'; id: string; code: number }
   /**
    * Puts a tab in another column, at `index` of it or at its end. With
    * `split`, a new column is opened at `column` for it and those from there
@@ -184,19 +186,31 @@ export type SessionStatus = Exclude<AgentStatus, 'unknown'>
  * What a tab's dot says, most urgent first.
  *
  * `asking` leads because the agent cannot go on without an answer. `unread`
- * is a session signal — a finished turn, a handback, an exit — that arrived
- * while the user was looking elsewhere and nobody has seen yet. A new turn
- * outranks it, since the dot then has something live to report.
+ * is a finished turn that arrived while the user was looking elsewhere and
+ * nobody has seen yet; a new turn outranks it, since the dot then has
+ * something live to report. `exited` is what the dot keeps saying about an
+ * agent that has gone, in a tab too narrow for any text: above everything
+ * once the process has ended, and once it has handed back, above all but the
+ * shell's own live work.
  */
-export type TabSignal = 'asking' | 'working' | 'unread' | 'waiting' | null
+export type TabSignal =
+  'asking' | 'working' | 'unread' | 'waiting' | 'exited' | null
 
 export function tabSignal(tab: Tab): TabSignal {
+  if (tab.exitCode !== null) return 'exited'
   if (tab.status === 'asking') return 'asking'
   if (tab.status === 'working') return 'working'
+  if (tab.handbackCode !== null) return 'exited'
   if (tab.attention) return 'unread'
   if (tab.status === 'waiting') return 'waiting'
   return null
 }
+
+/**
+ * The exit code of the agent that has gone: the process's own, or the
+ * agent's when it handed its terminal back to a shell.
+ */
+export const endedCode = (tab: Tab) => tab.exitCode ?? tab.handbackCode
 
 export const isRunning = (tab: Tab) =>
   tabSession(tab) !== null && tab.exitCode === null
@@ -219,6 +233,7 @@ export const newTab = (
   attention: false,
   status: 'unknown',
   handedBack: false,
+  handbackCode: null,
   column,
   content,
 })
@@ -277,12 +292,10 @@ export function tabLabel(tab: Tab, t: TFunction<'chrome'>): string {
 
 /** A tab's secondary line: its exit status once ended, else its branch. */
 export const tabDetail = (tab: Tab, t: TFunction<'chrome'>) =>
-  tab.exitCode === null
-    ? tab.detail
-    : t('tab.exited', {
-        code: tab.exitCode,
-        context: tab.exitCode === 0 ? undefined : 'failed',
-      })
+  tab.exitCode === null ? tab.detail : exitLabel(tab.exitCode, t)
+
+export const exitLabel = (code: number, t: TFunction<'chrome'>) =>
+  t('tab.exited', { code, context: code === 0 ? undefined : 'failed' })
 
 const basename = (path: string) =>
   path.split(/[/\\]/).filter(Boolean).pop() ?? path
@@ -402,6 +415,7 @@ export function deckReducer(deck: Deck, action: DeckAction): Deck {
         title: action.title,
         exitCode: null,
         handedBack: false,
+        handbackCode: null,
         detail: '',
         // The find bar only exists once a terminal does, so a search opened on
         // the launcher would otherwise appear unbidden over the new session.
@@ -433,6 +447,7 @@ export function deckReducer(deck: Deck, action: DeckAction): Deck {
         attention: false,
         status: 'unknown',
         handedBack: false,
+        handbackCode: null,
         historyOpen: false,
         reviewOpen: false,
         journalOpen: false,
@@ -487,6 +502,7 @@ export function deckReducer(deck: Deck, action: DeckAction): Deck {
       // otherwise stay on the tab for the rest of its life.
       return patch(deck, action.id, () => ({
         handedBack: true,
+        handbackCode: action.code,
         status: 'unknown',
       }))
   }
@@ -503,7 +519,7 @@ function openSettings(deck: Deck, id: string): Deck {
 /**
  * The next tab after the active one that wants you, reading the columns left
  * to right and wrapping: a tab asking a question first, since it cannot go on
- * without you, then one whose turn ended unseen.
+ * without you, then one whose turn ended unseen, then one whose agent did.
  */
 function nextWanting(deck: Deck) {
   const ordered = [...deck.tabs].sort((a, b) => a.column - b.column)
@@ -511,7 +527,11 @@ function nextWanting(deck: Deck) {
   const after = [...ordered.slice(from + 1), ...ordered.slice(0, from)]
   const first = (signal: TabSignal) =>
     after.find((tab) => tabSignal(tab) === signal)
-  return (first('asking') ?? first('unread'))?.id
+  return (
+    first('asking') ??
+    first('unread') ??
+    after.find((tab) => tab.attention && tabSignal(tab) === 'exited')
+  )?.id
 }
 
 /** Makes `id` the tab its column shows, and gives it the keyboard. */

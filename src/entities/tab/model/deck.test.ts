@@ -14,6 +14,7 @@ import {
   tabLabel,
   tabSession,
   tabSignal,
+  endedCode,
 } from './deck'
 
 const labels = i18n.getFixedT('en-US', 'chrome')
@@ -423,7 +424,44 @@ test('a session that exits mid-question is no longer asking', () => {
     status: 'asking',
   })
   deck = deckReducer(deck, { type: 'exited', id: 'tab-1', code: 0 })
-  expect(tabSignal(deck.tabs[0])).toBe('waiting')
+  expect(deck.tabs[0].status).toBe('waiting')
+})
+
+test('an ended agent says so on the dot, seen or not, whatever it last reported', () => {
+  let deck = deckReducer(deckOf(2), {
+    type: 'status',
+    id: 'tab-2',
+    status: 'working',
+  })
+  deck = deckReducer(deck, { type: 'exited', id: 'tab-2', code: 1 })
+  deck = deckReducer(deck, { type: 'attention', id: 'tab-2' })
+  expect(tabSignal(deck.tabs[1])).toBe('exited')
+  deck = deckReducer(deck, { type: 'activate', id: 'tab-2' })
+  expect(tabSignal(deck.tabs[1])).toBe('exited')
+})
+
+test('an agent that hands back has ended, though the shell after it still shows its work', () => {
+  let deck = deckReducer(deckOf(1), {
+    type: 'handedBack',
+    id: 'tab-1',
+    code: 2,
+  })
+  expect(tabSignal(deck.tabs[0])).toBe('exited')
+  expect(endedCode(deck.tabs[0])).toBe(2)
+  deck = deckReducer(deck, { type: 'status', id: 'tab-1', status: 'working' })
+  expect(tabSignal(deck.tabs[0])).toBe('working')
+  deck = deckReducer(deck, { type: 'status', id: 'tab-1', status: 'waiting' })
+  expect(tabSignal(deck.tabs[0])).toBe('exited')
+  deck = deckReducer(deck, { type: 'exited', id: 'tab-1', code: 0 })
+  expect(endedCode(deck.tabs[0])).toBe(0)
+  deck = deckReducer(deck, { type: 'relaunch', id: 'tab-1' })
+  expect(tabSignal(deck.tabs[0])).toBeNull()
+})
+
+test('the next tab that wants you includes one whose agent ended unseen', () => {
+  let deck = deckReducer(deckOf(2), { type: 'exited', id: 'tab-2', code: 1 })
+  deck = deckReducer(deck, { type: 'attention', id: 'tab-2' })
+  expect(deckReducer(deck, { type: 'nextWanting' }).activeId).toBe('tab-2')
 })
 
 test('a tab that announces nothing has no signal', () => {
@@ -671,7 +709,7 @@ test('a tab whose agent handed back stops claiming the agent is doing anything',
     title: 'repo',
   })
   deck = deckReducer(deck, { type: 'status', id: 'tab-1', status: 'working' })
-  deck = deckReducer(deck, { type: 'handedBack', id: 'tab-1' })
+  deck = deckReducer(deck, { type: 'handedBack', id: 'tab-1', code: 0 })
 
   expect(deck.tabs[0].handedBack).toBe(true)
   expect(deck.tabs[0].status).toBe('unknown')
@@ -687,11 +725,11 @@ test('a new session in the tab is the agent again', () => {
     session,
     title: 'repo',
   })
-  deck = deckReducer(deck, { type: 'handedBack', id: 'tab-1' })
+  deck = deckReducer(deck, { type: 'handedBack', id: 'tab-1', code: 0 })
   deck = deckReducer(deck, { type: 'relaunch', id: 'tab-1' })
   expect(deck.tabs[0].handedBack).toBe(false)
 
-  deck = deckReducer(deck, { type: 'handedBack', id: 'tab-1' })
+  deck = deckReducer(deck, { type: 'handedBack', id: 'tab-1', code: 0 })
   deck = deckReducer(deck, {
     type: 'start',
     id: 'tab-1',
