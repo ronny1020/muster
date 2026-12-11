@@ -204,6 +204,10 @@ and it takes the pointer: an `elementFromPoint` probe or a synthetic click in
 that corner can land on a card rather than the grid. Hovering or focusing anything in
 the corner freezes both stacks, so a probe that dispatches `pointerover` there
 should dispatch `pointerout` too — a later `pointerover` elsewhere releases a pointer hold, and a `focusin` or key elsewhere releases a focus hold.
+The update card is not part of those stacks: `App` draws it once, over every
+column, at the window's top-right — so it sits over the last column's corner,
+or its side panel's header, wherever the keyboard is. That column's
+cards start below it, and it waits while that column's corner is held.
 
 **A terminal's grid is a canvas, so there is nothing to read in the DOM.**
 Assert on what the app exposes instead — an `aria-label`, `scrollTop`, a
