@@ -5,7 +5,7 @@ import { IS_WINDOWS } from '../../../shared/lib/platform'
 import { useUpdateActions } from '../model/useUpdateActions'
 
 /**
- * A newer Muster, in the corner of the tab with the keyboard: Update, then
+ * A newer Muster, in the window's top-right corner: Update, then
  * Restart now — or Later. The status bar's control stays either way.
  */
 export function UpdateCard({

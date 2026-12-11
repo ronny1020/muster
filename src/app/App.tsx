@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react'
 
-import { Pane } from '../widgets/pane/ui/Pane'
+import { cornerBox, Pane } from '../widgets/pane/ui/Pane'
 import {
   CollisionProvider,
   type FleetTab,
@@ -67,6 +67,7 @@ import type { Settings } from '../entities/preferences/model/settings'
 import { runningAgent } from '../entities/agent/model/agents'
 import { i18n } from '../shared/i18n/i18n'
 import { useKeyChange } from '../shared/lib/useKeyChange'
+import { useFrozen } from '../shared/lib/useHold'
 import type { PaneChrome, TreeView } from '../widgets/pane/model/treeview'
 import { footerOwners, joinSyncs, panelLeads, type TreeRun } from './trees'
 
@@ -422,7 +423,11 @@ export function App({ adopted }: AppProps) {
   const update = useUpdate(settings.checkForUpdates)
   const updateControl = update && <UpdateButton update={update} />
   const card = useUpdateCard(update)
-  const updateCard = update && card.shown && (
+  // An update card arriving while the last column's corner is held would push
+  // the cards under the pointer down, so it waits for the hold to end.
+  const [cornerHeld, setCornerHeld] = useState(false)
+  const { frozen: cardWasThere } = useFrozen(cornerHeld, () => card.shown)
+  const updateCard = update && card.shown && cardWasThere !== false && (
     <UpdateCard update={update} onLater={card.later} />
   )
   const find = useCallback(
@@ -607,6 +612,11 @@ export function App({ adopted }: AppProps) {
   )
 
   const columns = deck.shown.length
+  const lastShownId = deck.shown[columns - 1]
+  /** Whether the find bar is in the update card's corner, to clear it. */
+  const findOpenAtRight = deck.tabs.some(
+    (tab) => tab.id === lastShownId && tab.findOpen && tabSession(tab),
+  )
   useStripReport(panes)
   /**
    * The widths a column edge being dragged would leave, while one is. A
@@ -743,6 +753,20 @@ export function App({ adopted }: AppProps) {
           onDrop={drop}
         />
       ))}
+      {updateCard && (
+        // Over every column, so the card keeps the window's top-right corner
+        // however many there are; below the strips, which stay clickable.
+        // Before the panes in the DOM at the same `z-20`, so what a pane opens
+        // over its terminal — an image, the find bar — still draws over it.
+        <div
+          className="pointer-events-none relative z-20"
+          style={{ gridColumn: '1 / -1', gridRow: 2 }}
+        >
+          <div ref={shareHeight} className={cornerBox(findOpenAtRight)}>
+            {updateCard}
+          </div>
+        </div>
+      )}
       <CollisionProvider
         tabs={watched}
         pollSeconds={settings.gitPollSeconds}
@@ -763,7 +787,8 @@ export function App({ adopted }: AppProps) {
               onLaunch={launch(tab.id)}
               onOpenSettings={openSettings}
               updateControl={updateControl}
-              updateCard={tab.id === deck.activeId ? updateCard : undefined}
+              underUpdateCard={Boolean(updateCard) && tab.id === lastShownId}
+              onCornerHold={tab.id === lastShownId ? setCornerHeld : undefined}
               dispatch={dispatch}
               onNotice={raise}
               notices={
@@ -937,3 +962,19 @@ const initialTabs = (adopted: Tab[]): Deck =>
         { activeId: adopted[adopted.length - 1].id },
       )
     : loadDeck(nextTabId)
+
+/**
+ * Publishes the update card's height to the grid, for the pane under it to
+ * start its own cards below: the panes are the overlay's siblings, so only
+ * their common ancestor reaches them.
+ */
+function shareHeight(card: HTMLDivElement | null) {
+  const grid = card?.closest('main')
+  if (!card || !grid) return
+  const publish = () =>
+    grid.style.setProperty('--update-card-height', `${card.offsetHeight}px`)
+  publish()
+  const observer = new ResizeObserver(publish)
+  observer.observe(card)
+  return () => observer.disconnect()
+}

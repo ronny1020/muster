@@ -112,7 +112,10 @@ otherwise remove the card under the pointer, or the one holding keyboard
 focus. The hold is the corner's, not the stack's, because the cards for other
 tabs share that corner: one stack moving slides the other under the pointer.
 `Pane` measures it with `useInside` and each stack freezes its own list with
-`useFrozen`, both in `shared/lib/useHold`. The pointer and focus hold
+`useFrozen`, both in `shared/lib/useHold`. The update card is drawn by `App`
+over every column, so the last column's pane reports its hold up
+(`onCornerHold`) and `App` keeps a card arriving during it back; being
+outside the corner, it neither holds nor pauses the stacks. The pointer and focus hold
 separately, the space between cards is padding rather than a gap so the
 pointer never crosses the terminal between two, and a hold whose cards are all
 dismissed draws nothing new until it ends. A pane being hidden ends its hold,
