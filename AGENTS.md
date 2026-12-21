@@ -32,14 +32,10 @@ version compiled into Bun, so no `typescript` package is installed.
 `test/typescript.test.ts` holds that version and fails when a Bun upgrade
 moves it, so the change is made on purpose rather than discovered. The
 checker is whichever Bun runs the scripts, so the same test also fails unless
-that is the Bun `.bun-version` names — any canary build, while it says
-`canary`. `bunfig.toml` turns off installing peer
+that is the exact Bun `.bun-version` names; to move to a newer one, follow
+CONTRIBUTING.md's "Upgrading Bun". `bunfig.toml` turns off installing peer
 dependencies: `bun-plugin-tailwind`'s `bun` peer would otherwise put a second
 Bun in `node_modules/.bin`, which scripts find before the one on `PATH`.
-`.bun-version` is `canary` until a stable release carries `bun fmt` and
-`bun lint`, so the Bun under the code moves daily. Once one does, the repo moves
-to that exact version: CONTRIBUTING.md's "Moving to a stable Bun" lists every
-file that changes.
 Type-aware lint takes its types from the same checker. VS Code runs the
 TypeScript 7 extension's own copy, which no file here pins.
 
@@ -716,8 +712,12 @@ component wiring is verified by running the app, not by a green suite.
 - **Loading anything persisted must be total.** `normalizeSettings` clamps,
   repairs and falls back rather than throwing: a bad stored value would
   otherwise leave the user no window in which to fix it.
-- `test/setup.ts` supplies an in-memory `localStorage`, which Bun's test runtime
-  lacks.
+- **A test file has no DOM unless it asks for one.** A file that renders a
+  hook, or reads `document`, `window` or `navigator`, starts with
+  `// @vitest-environment happy-dom`; in the rest those globals are undefined,
+  so model code that reads them unguarded throws instead of passing on
+  happy-dom's. Bun's test runtime has no `localStorage`, so `test/setup.ts`
+  supplies an in-memory one to every file without a DOM.
 
 ## Releasing
 

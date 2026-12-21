@@ -1,5 +1,3 @@
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
-
 import fileIcons from '../fileicons.plugin'
 
 /**
@@ -9,16 +7,9 @@ import fileIcons from '../fileicons.plugin'
 await Bun.plugin(fileIcons)
 
 /**
- * A DOM for the component tests, registered before anything imports React.
- *
- * Bun's runtime has no DOM, so without this a component test fails on
- * `document` rather than on the behaviour it is checking. It also brings its own
- * `localStorage`, which is why the fallback below is conditional — the modules
- * that persist settings and tabs are tested without a DOM too.
+ * In-memory `localStorage`, which Bun's test runtime lacks. A file with
+ * `// @vitest-environment happy-dom` gets happy-dom's own instead.
  */
-GlobalRegistrator.register()
-
-/** In-memory `localStorage`, for the case where the DOM did not supply one. */
 class MemoryStorage implements Storage {
   private entries = new Map<string, string>()
 

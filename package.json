@@ -26,7 +26,7 @@
     "developer-tools"
   ],
   "engines": {
-    "bun": ">=1.4.4-0"
+    "bun": ">=1.5.0"
   },
   "scripts": {
     "dev": "tauri dev --config '{\"productName\":\"muster-dev\",\"identifier\":\"io.github.ronny1020.muster.dev\"}'",
@@ -72,16 +72,16 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "^20.14.3",
     "@tauri-apps/cli": "^2.13.0",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
-    "@types/bun": "^1.4.2",
+    "@types/bun": "^1.5.0",
     "@types/markdown-it": "^14.2.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "bun-plugin-tailwind": "^0.1.2",
+    "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "material-icon-theme": "5.40.0",
     "tauri-plugin-mcp": "0.3.1"

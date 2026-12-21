@@ -22,10 +22,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          # `canary` until a release carries `bun fmt` and `bun lint`. A canary
-          # moves daily, and one that rewrites `bun.lock` fails
-          # `--frozen-lockfile` here: run `bun install` with that canary and
-          # commit the lockfile.
+          # An exact version: a Bun that rewrites `bun.lock` fails
+          # `--frozen-lockfile` here, so a Bun upgrade commits the lockfile
+          # `bun install` leaves.
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bun run check
