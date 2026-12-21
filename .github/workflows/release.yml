@@ -130,8 +130,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          # The pin CI uses, `canary`, resolved on the day of the release, so
-          # a release builds with that day's canary.
+          # The exact Bun CI uses, so a release builds with the checked one.
           bun-version-file: .bun-version
 
       - uses: dtolnay/rust-toolchain@stable
@@ -147,8 +146,8 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # The canary is that day's, so check it still carries the pinned
-      # TypeScript before it typechecks the release.
+      # Check this runner's Bun is the pinned one, with the pinned
+      # TypeScript, before it typechecks the release.
       - run: bun test test/typescript.test.ts
 
       - name: Refuse to release without the update key

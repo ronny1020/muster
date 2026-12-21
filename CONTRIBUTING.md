@@ -23,22 +23,32 @@ Vite, and no bundler config beyond `build.ts`.
 ## Setup
 
 ```bash
-bun upgrade --canary
+curl -fsSL https://bun.com/install | bash -s "bun-v$(cat .bun-version)"
+export PATH="${BUN_INSTALL:-$HOME/.bun}/bin:$PATH"  # the installer cannot change this shell's
+bun --version  # must print what .bun-version says
+bun install
+```
+
+On Windows, in PowerShell, where the installer updates the session's `PATH`:
+
+```powershell
+& ([scriptblock]::Create((irm https://bun.com/install.ps1))) -Version (Get-Content .bun-version)
+bun --version
 bun install
 ```
 
 You need [Bun](https://bun.sh) and a [Rust toolchain](https://rustup.rs).
-`.bun-version` is what CI installs, and it is `canary` — `bun fmt` and `bun
-lint` are not in a release yet — hence the upgrade, and the `-0` in
-`engines.bun`, which admits 1.4.4's prereleases; Bun does not enforce the
-field, so it records the version rather than gating it. A canary that
-rewrites `bun.lock` fails CI's `--frozen-lockfile` until `bun install` has been
-run with it, and one that brings a new TypeScript fails
-`test/typescript.test.ts` until its pin moves. Once a stable release carries
-both, the repo moves to it: see
-[Moving to a stable Bun](#moving-to-a-stable-bun). Peer dependencies are not
-installed (`bunfig.toml`), so a package whose peer you need has to be added to
-`package.json` yourself. Node is not needed: `bunfig.toml`'s
+`.bun-version` is what CI installs: one exact release, which carries `bun fmt`
+and `bun lint`. `test/typescript.test.ts` fails under any other Bun, so the
+first line installs that exact release. The installer leaves your shell's
+startup files alone when some other Bun is already on `PATH`, so if
+`bun --version` prints another version in a new terminal, that Bun came from
+another installer — a package or version manager — and is moved to the pinned
+version there instead. `engines.bun` requires at least the pinned version; Bun
+does not enforce the field, so it records the version rather than gating it. To
+move to a newer Bun, see [Upgrading Bun](#upgrading-bun). Peer dependencies are
+not installed (`bunfig.toml`), so a package whose peer you need has to be added
+to `package.json` yourself. Node is not needed: `bunfig.toml`'s
 `[run] bun = true` runs every script on Bun, the Tauri CLI and husky included,
 though their files ask for `node`.
 
@@ -50,20 +60,17 @@ In VS Code, install the workspace's recommended extensions. Its settings turn
 on the TypeScript 7 extension, whose bundled TypeScript is close to — but not
 pinned to — the one `bun run check` runs (`bun -p process.versions.typescript`).
 
-### Moving to a stable Bun
+### Upgrading Bun
 
-The canary is temporary. When a stable Bun release ships `bun fmt` and
-`bun lint`, pin that exact version, in one change:
+Bun is pinned to one exact release. To move it, in one change:
 
-1. `.bun-version`: the version, e.g. `1.4.5`, in place of `canary`.
-2. `package.json`: `engines.bun` set to the same version, without the `-0`.
-3. `bun upgrade --stable`, which leaves the canary for the latest release,
-   then `bun install`, keeping `bun.lock` if it changed.
-4. Run `bun run check:all`. `test/typescript.test.ts` then requires that exact
-   Bun; if the release moved TypeScript, update `PINNED_TYPESCRIPT`.
-5. Update the text that names the canary: the Setup block and paragraph above,
-   this section, AGENTS.md's typecheck paragraph, and the comments in
-   `ci.yml`, `release.yml` and `test/typescript.test.ts`.
+1. `.bun-version`, and in `package.json` `engines.bun` and `@types/bun`: the
+   new version.
+2. Install it as [Setup](#setup) does, then `bun install`, keeping `bun.lock`
+   if it changed.
+3. Run `bun run check:all`. If the release moved TypeScript,
+   `test/typescript.test.ts` fails: update `PINNED_TYPESCRIPT`, and fix what
+   the new checker and lint report.
 
 ## Running
 

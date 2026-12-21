@@ -12,7 +12,7 @@ import { expect, test } from 'bun:test'
  * have the checker fails here too, where `bun --check` alone would print its
  * help and exit 0.
  */
-const PINNED_TYPESCRIPT = '7.0.2'
+const PINNED_TYPESCRIPT = '7.1.2'
 
 test('the typecheck runs the pinned TypeScript', () => {
   expect(process.versions.typescript).toBe(PINNED_TYPESCRIPT)
@@ -21,15 +21,12 @@ test('the typecheck runs the pinned TypeScript', () => {
 /**
  * The checker is whichever Bun runs the scripts, so that Bun has to be the one
  * `.bun-version` names — not an older one on `PATH`, nor a copy in
- * node_modules/.bin, which scripts would find first (see bunfig.toml). While
- * the pin is `canary` the version moves daily, so the build only has to be a
- * canary, and `PINNED_TYPESCRIPT` above is what catches a language change.
+ * node_modules/.bin, which scripts would find first (see bunfig.toml).
  */
 test('scripts run the Bun that .bun-version pins', () => {
   const pinned = readFileSync(
     resolve(import.meta.dir, '../.bun-version'),
     'utf8',
   ).trim()
-  if (pinned === 'canary') expect(Bun.version_with_sha).toContain('-canary.')
-  else expect(process.versions.bun).toBe(pinned)
+  expect(process.versions.bun).toBe(pinned)
 })
