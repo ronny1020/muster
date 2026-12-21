@@ -713,9 +713,10 @@ component wiring is verified by running the app, not by a green suite.
   repairs and falls back rather than throwing: a bad stored value would
   otherwise leave the user no window in which to fix it.
 - **A test file has no DOM unless it asks for one.** A file that renders a
-  hook, or reads `document`, `window` or `navigator`, starts with
-  `// @vitest-environment happy-dom`; in the rest those globals are undefined,
-  so model code that reads them unguarded throws instead of passing on
+  hook, or reads `document`, `window` or `navigator.languages`, starts with
+  `// @vitest-environment happy-dom`. In the rest, `document` and `window` are
+  undefined and Bun's own `navigator` has no `languages`, so model code that
+  reads them unguarded throws or reads `undefined` instead of passing on
   happy-dom's. Bun's test runtime has no `localStorage`, so `test/setup.ts`
   supplies an in-memory one to every file without a DOM.
 
