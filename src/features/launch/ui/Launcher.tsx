@@ -194,11 +194,21 @@ export function Launcher({
   const runIn: Backend = distros.length > 0 ? backend : 'native'
   // null = unknown: the agent's store is unreadable, or the count for this
   // directory has not landed yet — never the previous directory's, which would
-  // gate on the wrong one. Every mode stays offered while it is unknown.
+  // gate on the wrong one. Every mode stays clickable while it is unknown.
   const [sessions, setSessions] = useKeyedState<number | null>(
     [agent.id, cwd, runIn],
     null,
   )
+  /**
+   * The last count that landed for this agent and backend, whichever directory
+   * it was for. The cards are drawn from this so they hold still while a path
+   * is typed; what a click may do follows `sessions` alone.
+   */
+  const [lastCount, setLastCount] = useKeyedState<number | null>(
+    [agent.id, runIn],
+    null,
+  )
+  const drawnSessions = cwd.trim() ? lastCount : null
   /**
    * The conversation this tab was having before it came back to its start
    * screen — a restart, or a session that ended — and only while the screen
@@ -271,13 +281,15 @@ export function Launcher({
       const found = await agentSessions(agent.id, directory, runIn).catch(
         () => null,
       )
-      if (!cancelled) setSessions(input, found)
+      if (cancelled) return
+      setSessions(input, found)
+      setLastCount([agent.id, runIn], found)
     }
     void readCount()
     return () => {
       cancelled = true
     }
-  }, [agent.id, cwd, runIn, setSessions])
+  }, [agent.id, cwd, runIn, setSessions, setLastCount])
 
   /**
    * `as` is how the shell starts without being in the picker: it is not one of
@@ -580,6 +592,7 @@ export function Launcher({
         <div className="mt-0.5 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2">
           {agent.modes.map((mode, index) => {
             const unavailable = needsHistory(mode.id) && sessions === 0
+            const dimmed = needsHistory(mode.id) && drawnSessions === 0
             return (
               <button
                 key={mode.id}
@@ -588,7 +601,7 @@ export function Launcher({
                 aria-disabled={
                   mode.id === 'resume' && reading ? true : undefined
                 }
-                title={unavailable ? t('noPastSessions') : undefined}
+                title={dimmed ? t('noPastSessions') : undefined}
                 aria-expanded={mode.id === 'resume' ? Boolean(past) : undefined}
                 onClick={() =>
                   void (mode.id === 'resume'
@@ -596,19 +609,17 @@ export function Launcher({
                     : launch(mode.args))
                 }
                 style={
-                  index === 0 && !unavailable && !pickUp
+                  index === 0 && !dimmed && !pickUp
                     ? { borderColor: `${agent.accent}8c` }
                     : undefined
                 }
-                className="flex flex-col gap-0.5 rounded-[10px] border border-line bg-surface px-3 py-2.5 text-left enabled:hover:border-[#43434d] enabled:hover:bg-surface-hover disabled:opacity-40"
+                className={`flex flex-col gap-0.5 rounded-[10px] border border-line bg-surface px-3 py-2.5 text-left ${dimmed ? 'opacity-40' : 'hover:border-[#43434d] hover:bg-surface-hover'}`}
               >
                 <CardLabel icon={MODE_ICONS[mode.id] ?? 'terminal'}>
                   {modeText(mode, t).label}
                 </CardLabel>
                 <span className="text-[11px] text-muted">
-                  {unavailable
-                    ? t('nothingToContinue')
-                    : modeText(mode, t).hint}
+                  {dimmed ? t('nothingToContinue') : modeText(mode, t).hint}
                 </span>
               </button>
             )
