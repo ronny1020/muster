@@ -166,7 +166,7 @@ jobs:
       # `beforeBuildCommand` typechecks and bundles the frontend, so this is the
       # only build step.
       # Pinned to a commit: it runs with the update key. Dependabot moves it.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
